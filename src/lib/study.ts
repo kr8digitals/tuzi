@@ -1,0 +1,80 @@
+import { z } from "zod";
+
+// Client-safe study rules: quiz grading, points, streaks and course parsing.
+
+export const questionSchema = z.object({
+  question: z.string(),
+  options: z.array(z.string()).min(2).max(5),
+  answer_index: z.number().int().min(0),
+  explanation: z.string(),
+});
+export type Question = z.infer<typeof questionSchema>;
+
+export function parseQuestions(value: unknown): Question[] {
+  const parsed = z.array(questionSchema).safeParse(value);
+  if (!parsed.success) return [];
+  return parsed.data.filter((q) => q.answer_index < q.options.length);
+}
+
+export const XP_PER_CORRECT = 10;
+
+export function gradeQuiz(questions: Question[], answers: (number | null)[]) {
+  const results = questions.map((q, i) => (answers[i] ?? null) === q.answer_index);
+  const score = results.filter(Boolean).length;
+  return { score, total: questions.length, results, xp: score * XP_PER_CORRECT };
+}
+
+const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+
+// Consecutive days of activity ending today, or yesterday when today has none yet.
+export function computeStreak(activity: Date[], now: Date = new Date()): number {
+  const days = new Set(activity.map(dayKey));
+  const cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (!days.has(dayKey(cursor))) cursor.setDate(cursor.getDate() - 1);
+  let streak = 0;
+  while (days.has(dayKey(cursor))) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}
+
+export type ParsedCourse = { code: string; title: string };
+
+// "PHY 101 - Mechanics, mth102: Calculus" -> [{ code: "PHY 101", title: "Mechanics" }, ...]
+export function parseCourses(input: string): ParsedCourse[] {
+  const seen = new Set<string>();
+  const out: ParsedCourse[] = [];
+  for (const raw of input.split(/[\n,;]+/)) {
+    const item = raw.trim();
+    if (!item) continue;
+    const match = /^([A-Za-z]{2,5})\s?(\d{3,4})\s*[-–—:]?\s*(.*)$/.exec(item);
+    const code = match ? `${(match[1] ?? "").toUpperCase()} ${match[2] ?? ""}` : "";
+    const title = match ? (match[3] ?? "").trim() || code : item;
+    const key = (code || title).toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ code, title });
+  }
+  return out;
+}
+
+export const STUDY_MODES = [
+  { id: "teach", label: "Teach me from scratch" },
+  { id: "revision", label: "Quick revision" },
+  { id: "exam", label: "Exam prep" },
+  { id: "discuss", label: "Discuss a topic" },
+  { id: "deep", label: "Deep dive" },
+] as const;
+export type StudyMode = (typeof STUDY_MODES)[number]["id"];
+
+export const MAX_RECORDING_SECONDS = 4 * 60 * 60;
+
+export function formatDuration(totalSeconds: number): string {
+  const s = Math.max(0, Math.floor(totalSeconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${pad(m)}:${pad(sec)}`;
+}
