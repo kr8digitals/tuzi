@@ -22,7 +22,7 @@ import {
   quizzesQuery,
   requireOnboarded,
 } from "@/lib/data";
-import { formatDuration } from "@/lib/study";
+import { formatDuration, normalizeMath } from "@/lib/study";
 
 export const Route = createFileRoute("/_authenticated/lecture/$lectureId")({
   head: () => ({ meta: [{ title: `Lecture — ${brand.name}` }, { name: "robots", content: "noindex" }] }),
@@ -146,10 +146,10 @@ function LecturePage() {
               </TabsTrigger>
             </TabsList>
             <TabsContent value="lesson" className="card-pop mt-4 p-5 md:p-7">
-              <MessageResponse>{lecture.lesson}</MessageResponse>
+              <MessageResponse>{normalizeMath(lecture.lesson)}</MessageResponse>
             </TabsContent>
             <TabsContent value="summary" className="card-pop mt-4 p-5 md:p-7">
-              <MessageResponse>{lecture.summary}</MessageResponse>
+              <MessageResponse>{normalizeMath(lecture.summary)}</MessageResponse>
             </TabsContent>
             <TabsContent value="taught" className="card-pop mt-4 p-5 md:p-7">
               <p className="mb-3 text-sm text-muted-foreground">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { computeStreak, gradeQuiz, parseCourses, type Question } from "@/lib/study";
+import { computeStreak, gradeQuiz, normalizeMath, parseCourses, type Question } from "@/lib/study";
 
 const q = (answer_index: number): Question => ({
   question: "?",
@@ -48,5 +48,13 @@ describe("parseCourses", () => {
 
   it("drops duplicates and uses the code when no title is given", () => {
     expect(parseCourses("CHM101, chm 101")).toEqual([{ code: "CHM 101", title: "CHM 101" }]);
+  });
+});
+
+describe("normalizeMath", () => {
+  it("rewrites bracketed maths so it renders", () => {
+    expect(normalizeMath("So \\(F = ma\\) and\n\\[ a = \\frac{F}{m} \\]")).toBe(
+      "So $$F = ma$$ and\n$$ a = \\frac{F}{m} $$",
+    );
   });
 });

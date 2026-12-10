@@ -78,3 +78,10 @@ export function formatDuration(totalSeconds: number): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${pad(m)}:${pad(sec)}`;
 }
+
+// Tutors often write maths as \( … \) or \[ … \]; the lesson renderer reads $$ … $$.
+export function normalizeMath(markdown: string): string {
+  return markdown
+    .replace(/\\\[([\s\S]+?)\\\]/g, (_, body: string) => `$$${body}$$`)
+    .replace(/\\\(([\s\S]+?)\\\)/g, (_, body: string) => `$$${body}$$`);
+}

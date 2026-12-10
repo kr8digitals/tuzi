@@ -31,7 +31,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { brand } from "@/lib/brand";
 import { coursesQuery, messagesQuery, profileQuery, requireOnboarded } from "@/lib/data";
-import { STUDY_MODES, type StudyMode } from "@/lib/study";
+import { STUDY_MODES, normalizeMath, type StudyMode } from "@/lib/study";
 
 export const Route = createFileRoute("/_authenticated/tutor")({
   head: () => ({ meta: [{ title: `Tutor — ${brand.name}` }, { name: "robots", content: "noindex" }] }),
@@ -195,7 +195,7 @@ function Tutor() {
               <Message key={message.id} from={message.role}>
                 <MessageContent>
                   {message.role === "assistant" ? (
-                    <MessageResponse>{message.content}</MessageResponse>
+                    <MessageResponse>{normalizeMath(message.content)}</MessageResponse>
                   ) : (
                     <span className="whitespace-pre-wrap">{message.content}</span>
                   )}
