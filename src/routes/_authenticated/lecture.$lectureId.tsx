@@ -20,7 +20,7 @@ import {
   lectureQuery,
   profileQuery,
   quizzesQuery,
-  requireOnboarded,
+  requireActive,
 } from "@/lib/data";
 import { formatDuration, normalizeMath } from "@/lib/study";
 
@@ -28,7 +28,7 @@ export const Route = createFileRoute("/_authenticated/lecture/$lectureId")({
   head: () => ({ meta: [{ title: `Lecture — ${brand.name}` }, { name: "robots", content: "noindex" }] }),
   loader: async ({ context: { queryClient }, params }) => {
     if (!UUID_RE.test(params.lectureId)) throw notFound();
-    await requireOnboarded(queryClient);
+    await requireActive(queryClient);
     await Promise.all([
       queryClient.ensureQueryData(lectureQuery(params.lectureId)),
       queryClient.ensureQueryData(coursesQuery),

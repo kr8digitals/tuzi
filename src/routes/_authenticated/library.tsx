@@ -12,12 +12,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { brand } from "@/lib/brand";
-import { coursesQuery, lecturesQuery, quizzesQuery, requireOnboarded } from "@/lib/data";
+import { coursesQuery, lecturesQuery, quizzesQuery, requireActive } from "@/lib/data";
 
 export const Route = createFileRoute("/_authenticated/library")({
   head: () => ({ meta: [{ title: `Library — ${brand.name}` }, { name: "robots", content: "noindex" }] }),
   loader: async ({ context: { queryClient } }) => {
-    await requireOnboarded(queryClient);
+    await requireActive(queryClient);
     await Promise.all([
       queryClient.ensureQueryData(coursesQuery),
       queryClient.ensureQueryData(lecturesQuery),

@@ -1,4 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { Mic, Square, Volume2 } from "lucide-react";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -28,15 +30,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import { transcribeSegment } from "@/lib/ai.functions";
 import { brand } from "@/lib/brand";
-import { coursesQuery, messagesQuery, profileQuery, requireOnboarded } from "@/lib/data";
+import { coursesQuery, messagesQuery, profileQuery, requireActive } from "@/lib/data";
 import { STUDY_MODES, normalizeMath, type StudyMode } from "@/lib/study";
 
 export const Route = createFileRoute("/_authenticated/tutor")({
   head: () => ({ meta: [{ title: `Tutor — ${brand.name}` }, { name: "robots", content: "noindex" }] }),
   loader: async ({ context: { queryClient } }) => {
-    await requireOnboarded(queryClient);
+    await requireActive(queryClient);
     await Promise.all([
       queryClient.ensureQueryData(coursesQuery),
       queryClient.ensureQueryData(messagesQuery),
@@ -75,6 +79,102 @@ function Tutor() {
   const boxRef = useRef<HTMLDivElement>(null);
   const agent = profile.agent_name || brand.defaultAgentName;
 
+  const transcribeFn = useServerFn(transcribeSegment);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [listening, setListening] = useState(false);
+  const [hearing, setHearing] = useState(false);
+  const [speakingId, setSpeakingId] = useState<string | null>(null);
+
+  function stopSpeaking() {
+    const audio = audioRef.current;
+    if (audio) {
+      audio.pause();
+      URL.revokeObjectURL(audio.src);
+      audioRef.current = null;
+    }
+    setSpeakingId(null);
+  }
+
+  // Reads a tutor reply aloud; a second tap on the same reply stops it.
+  async function speak(id: string, text: string) {
+    const wasSpeaking = speakingId === id;
+    stopSpeaking();
+    if (wasSpeaking || !text.trim()) return;
+    setSpeakingId(id);
+    try {
+      const { data } = await supabase.auth.getSession();
+      const response = await fetch("/api/speak", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${data.session?.access_token ?? ""}`,
+        },
+        body: JSON.stringify({ text }),
+      });
+      if (!response.ok) throw new Error("speak failed");
+      const audio = new Audio(URL.createObjectURL(await response.blob()));
+      audioRef.current = audio;
+      audio.onended = stopSpeaking;
+      await audio.play();
+    } catch {
+      stopSpeaking();
+      toast.error(`${agent} couldn't read that aloud just now.`);
+    }
+  }
+
+  // Tap to talk: records a spoken question, turns it into text and sends it. The audio is not stored.
+  async function toggleMic() {
+    if (recorderRef.current) {
+      recorderRef.current.stop();
+      return;
+    }
+    stopSpeaking();
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch {
+      toast.error("Allow the microphone to talk to your tutor.");
+      return;
+    }
+    const recorder = new MediaRecorder(stream);
+    const chunks: Blob[] = [];
+    recorder.ondataavailable = (event) => {
+      if (event.data.size > 0) chunks.push(event.data);
+    };
+    recorder.onstop = async () => {
+      stream.getTracks().forEach((track) => track.stop());
+      recorderRef.current = null;
+      setListening(false);
+      const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+      if (blob.size < 2000) return;
+      setHearing(true);
+      try {
+        const form = new FormData();
+        form.append("audio", new File([blob], "question.webm", { type: blob.type }));
+        const heard = await transcribeFn({ data: form });
+        if (heard.error) toast.error(heard.error);
+        else if (heard.text) void send(heard.text, true);
+        else toast("I didn't catch that. Try again a little closer to the microphone.");
+      } catch {
+        toast.error("Your question could not be heard. Please try again.");
+      } finally {
+        setHearing(false);
+      }
+    };
+    recorderRef.current = recorder;
+    recorder.start();
+    setListening(true);
+  }
+
+  useEffect(
+    () => () => {
+      recorderRef.current?.stop();
+      audioRef.current?.pause();
+    },
+    [],
+  );
+
   const focusInput = useCallback(() => {
     boxRef.current?.querySelector("textarea")?.focus();
   }, []);
@@ -82,7 +182,7 @@ function Tutor() {
     if (status === "ready") focusInput();
   }, [status, focusInput]);
 
-  async function send(text: string) {
+  async function send(text: string, spoken = false) {
     const content = text.trim();
     if (!content || status !== "ready") return;
     const replyId = crypto.randomUUID();
@@ -90,6 +190,7 @@ function Tutor() {
     setStatus("submitted");
     const controller = new AbortController();
     abortRef.current = controller;
+    let spokenReply = "";
     try {
       const { data } = await supabase.auth.getSession();
       const response = await fetch("/api/chat", {
@@ -116,6 +217,7 @@ function Tutor() {
         const { done, value } = await reader.read();
         if (done) break;
         reply += decoder.decode(value, { stream: true });
+        spokenReply = reply;
         const current = reply;
         setStatus("streaming");
         setMessages((prev) => {
@@ -131,6 +233,8 @@ function Tutor() {
       abortRef.current = null;
       setStatus("ready");
       void queryClient.invalidateQueries({ queryKey: messagesQuery.queryKey });
+      // A spoken question gets a spoken answer.
+      if (spoken && spokenReply) void speak(replyId, spokenReply);
     }
   }
 
@@ -150,7 +254,9 @@ function Tutor() {
             />
             <div className="min-w-0">
               <h1 className="truncate text-xl font-extrabold">{agent}</h1>
-              <p className="truncate text-sm text-muted-foreground">Your personal tutor</p>
+              <p className="truncate text-sm text-muted-foreground">
+                {listening ? "I'm listening…" : "Your personal tutor · type or talk"}
+              </p>
             </div>
           </div>
           <Select value={courseId} onValueChange={setCourseId}>
@@ -200,6 +306,16 @@ function Tutor() {
                     <span className="whitespace-pre-wrap">{message.content}</span>
                   )}
                 </MessageContent>
+                {message.role === "assistant" && !(status === "streaming" && message === messages.at(-1)) ? (
+                  <button
+                    type="button"
+                    onClick={() => void speak(message.id, message.content)}
+                    className="flex w-fit items-center gap-1.5 rounded-full px-2 py-1 text-sm font-bold text-muted-foreground hover:text-primary"
+                  >
+                    {speakingId === message.id ? <Square className="size-4" /> : <Volume2 className="size-4" />}
+                    {speakingId === message.id ? "Stop" : "Listen"}
+                  </button>
+                ) : null}
               </Message>
             ))}
             {status === "submitted" ? (
@@ -230,6 +346,17 @@ function Tutor() {
                     ))}
                   </SelectContent>
                 </Select>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={listening ? "destructive" : "secondary"}
+                  className="h-8 rounded-xl font-bold"
+                  disabled={hearing || (status !== "ready" && !listening)}
+                  onClick={() => void toggleMic()}
+                >
+                  {listening ? <Square /> : <Mic />}
+                  {listening ? "Stop and send" : hearing ? "Listening…" : "Talk"}
+                </Button>
               </PromptInputTools>
               <PromptInputSubmit
                 status={status === "ready" ? "ready" : status}

@@ -25,13 +25,13 @@ import { useLectureRecorder } from "@/hooks/use-lecture-recorder";
 import { supabase } from "@/integrations/supabase/client";
 import { buildLesson, transcribeSegment } from "@/lib/ai.functions";
 import { brand } from "@/lib/brand";
-import { coursesQuery, profileQuery, requireOnboarded } from "@/lib/data";
+import { coursesQuery, profileQuery, requireActive } from "@/lib/data";
 import { formatDuration } from "@/lib/study";
 
 export const Route = createFileRoute("/_authenticated/record")({
   head: () => ({ meta: [{ title: `Add a lecture — ${brand.name}` }, { name: "robots", content: "noindex" }] }),
   loader: async ({ context: { queryClient } }) => {
-    await requireOnboarded(queryClient);
+    await requireActive(queryClient);
     await queryClient.ensureQueryData(coursesQuery);
   },
   component: RecordPage,

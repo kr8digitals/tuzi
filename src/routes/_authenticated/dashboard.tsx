@@ -13,14 +13,14 @@ import {
   lecturesQuery,
   profileQuery,
   quizzesQuery,
-  requireOnboarded,
+  requireActive,
 } from "@/lib/data";
 import { computeStreak } from "@/lib/study";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: `Home — ${brand.name}` }, { name: "robots", content: "noindex" }] }),
   loader: async ({ context: { queryClient } }) => {
-    await requireOnboarded(queryClient);
+    await requireActive(queryClient);
     await Promise.all([
       queryClient.ensureQueryData(coursesQuery),
       queryClient.ensureQueryData(lecturesQuery),

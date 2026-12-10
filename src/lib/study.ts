@@ -85,3 +85,19 @@ export function normalizeMath(markdown: string): string {
     .replace(/\\\[([\s\S]+?)\\\]/g, (_, body: string) => `$$${body}$$`)
     .replace(/\\\(([\s\S]+?)\\\)/g, (_, body: string) => `$$${body}$$`);
 }
+
+// Plain text the tutor can read aloud: no markdown, code or formula markup, capped at about a minute.
+export function speakable(markdown: string, maxChars = 1000): string {
+  const plain = markdown
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/\$\$?([^$]+)\$\$?/g, "$1")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/^\s{0,3}(#{1,6}|[-*+]|\d+\.)\s+/gm, "")
+    .replace(/[*_`>#|\\]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (plain.length <= maxChars) return plain;
+  const cut = plain.slice(0, maxChars);
+  const stop = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("? "), cut.lastIndexOf("! "));
+  return stop > maxChars / 2 ? cut.slice(0, stop + 1) : cut;
+}

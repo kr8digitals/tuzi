@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -14,13 +14,15 @@ import { Switch } from "@/components/ui/switch";
 import { useTheme } from "@/hooks/use-theme";
 import { supabase } from "@/integrations/supabase/client";
 import { brand } from "@/lib/brand";
-import { profileQuery, requireOnboarded } from "@/lib/data";
+import { accessKind } from "@/lib/access";
+import { accessQuery, profileQuery, requireOnboarded } from "@/lib/data";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({ meta: [{ title: `Settings — ${brand.name}` }, { name: "robots", content: "noindex" }] }),
   loader: async ({ context: { queryClient } }) => {
     await requireOnboarded(queryClient);
+    await queryClient.ensureQueryData(accessQuery);
   },
   component: SettingsPage,
   errorComponent: RouteError,
@@ -41,6 +43,8 @@ function SettingsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data: profile } = useSuspenseQuery(profileQuery);
+  const { data: access } = useSuspenseQuery(accessQuery);
+  const kind = accessKind(access);
   const { dark, toggle } = useTheme();
   const [form, setForm] = useState({
     preferred_name: profile.preferred_name,
@@ -118,6 +122,32 @@ function SettingsPage() {
   return (
     <AppShell>
       <h1 className="text-3xl font-extrabold">Settings</h1>
+      <section className="card-pop mt-6 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-5">
+        <div className="min-w-0">
+          <h2 className="text-xl font-bold">Membership</h2>
+          <p className="text-muted-foreground">
+            {kind === "tester"
+              ? "Free tester seat — everything is unlocked."
+              : kind === "admin"
+                ? "Admin — everything is unlocked."
+                : kind === "paid" && access.paid_until
+                  ? `Active until ${new Date(access.paid_until).toLocaleDateString("en-NG", { dateStyle: "long" })}.`
+                  : "Not activated yet."}
+          </p>
+        </div>
+        <div className="flex gap-2">
+          {access.is_admin ? (
+            <Button asChild variant="outline" className="rounded-2xl border-2 font-bold">
+              <Link to="/admin">Admin</Link>
+            </Button>
+          ) : null}
+          {kind === "none" || kind === "paid" ? (
+            <Button asChild variant="chunky">
+              <Link to="/activate">{kind === "none" ? "Activate" : "View"}</Link>
+            </Button>
+          ) : null}
+        </div>
+      </section>
       <form onSubmit={submit} className="mt-6 space-y-4">
         <section className="card-pop space-y-4 p-5">
           <h2 className="text-xl font-bold">Your tutor</h2>

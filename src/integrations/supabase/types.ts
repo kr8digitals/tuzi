@@ -14,6 +14,31 @@ export type Database = {
   }
   public: {
     Tables: {
+      app_settings: {
+        Row: {
+          admin_emails: string[]
+          id: boolean
+          offer_ends_at: string | null
+          tester_seats: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_emails?: string[]
+          id?: boolean
+          offer_ends_at?: string | null
+          tester_seats?: number
+          updated_at?: string
+        }
+        Update: {
+          admin_emails?: string[]
+          id?: boolean
+          offer_ends_at?: string | null
+          tester_seats?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       chat_messages: {
         Row: {
           content: string
@@ -131,6 +156,39 @@ export type Database = {
             columns: ["course_id"]
             isOneToOne: false
             referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      memberships: {
+        Row: {
+          created_at: string
+          first_paid_at: string | null
+          is_tester: boolean
+          paid_until: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          first_paid_at?: string | null
+          is_tester?: boolean
+          paid_until?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          first_paid_at?: string | null
+          is_tester?: boolean
+          paid_until?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "memberships_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -274,15 +332,72 @@ export type Database = {
           },
         ]
       }
+      user_roles: {
+        Row: {
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      admin_overview: { Args: Record<PropertyKey, never>; Returns: Json }
+      admin_set_access: {
+        Args: { _action: string; _user_id: string }
+        Returns: undefined
+      }
+      admin_students: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          agent_name: string
+          department: string
+          email: string
+          id: string
+          institution: string
+          is_tester: boolean
+          joined_at: string
+          last_active: string
+          lectures: number
+          level: string
+          onboarded: boolean
+          paid_until: string
+          preferred_name: string
+          quizzes_taken: number
+          tutor_messages: number
+        }[]
+      }
+      admin_update_settings: {
+        Args: { _offer_ends_at: string; _tester_seats: number }
+        Returns: undefined
+      }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      launch_info: { Args: Record<PropertyKey, never>; Returns: Json }
+      my_access: { Args: Record<PropertyKey, never>; Returns: Json }
+      require_admin: { Args: Record<PropertyKey, never>; Returns: undefined }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "user"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -409,6 +524,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "user"],
+    },
   },
 } as const

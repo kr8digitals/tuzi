@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { NOT_ACTIVE, callerHasAccess } from "@/lib/access.server";
 import { describeAiError, generateLesson } from "@/lib/tutor.server";
 import { transcribeBlob } from "@/lib/transcribe.server";
 
@@ -17,7 +18,8 @@ export const transcribeSegment = createServerFn({ method: "POST" })
     if (audio.size > MAX_AUDIO_BYTES) throw new Error("That piece of the recording is too large");
     return { audio };
   })
-  .handler(async ({ data }): Promise<{ text: string; error: string | null }> => {
+  .handler(async ({ data, context }): Promise<{ text: string; error: string | null }> => {
+    if (!(await callerHasAccess(context.supabase))) return { text: "", error: NOT_ACTIVE };
     try {
       return { text: await transcribeBlob(data.audio), error: null };
     } catch (error) {
@@ -32,6 +34,7 @@ export const buildLesson = createServerFn({ method: "POST" })
   .inputValidator((data) => z.object({ lectureId: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }): Promise<{ quizId: string | null; error: string | null }> => {
     const { supabase, userId } = context;
+    if (!(await callerHasAccess(supabase))) return { quizId: null, error: NOT_ACTIVE };
     const lecture = await supabase
       .from("lectures")
       .select("id, title, transcript, course_id")

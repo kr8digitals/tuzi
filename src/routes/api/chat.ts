@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { streamResponse } from "@lovable.dev/ai-gateway";
 import { z } from "zod";
 
+import { NOT_ACTIVE, callerHasAccess } from "@/lib/access.server";
 import {
   TUTOR_MODEL,
   buildTutorInstructions,
@@ -29,6 +30,7 @@ export const Route = createFileRoute("/api/chat")({
         const auth = await userClientFromRequest(request);
         if (!auth) return fail(401, "Please sign in again.");
         const { supabase, userId } = auth;
+        if (!(await callerHasAccess(supabase))) return fail(402, NOT_ACTIVE);
         const parsed = bodySchema.safeParse(await request.json().catch(() => null));
         if (!parsed.success) return fail(400, "That message could not be sent.");
         const { message, courseId, mode } = parsed.data;

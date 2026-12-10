@@ -1,11 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
-import { BookOpen, Home, MessageCircle, Mic, Settings } from "lucide-react";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { BookOpen, Home, MessageCircle, Mic, Settings, ShieldCheck } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Mascot } from "@/components/mascot";
 import { brand } from "@/lib/brand";
-import { profileQuery } from "@/lib/data";
+import { accessQuery, profileQuery } from "@/lib/data";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -19,6 +19,7 @@ const NAV = [
 // Signed-in frame: side rail on wide screens, bottom bar on phones.
 export function AppShell({ children, flush = false }: { children: ReactNode; flush?: boolean }) {
   const { data: profile } = useSuspenseQuery(profileQuery);
+  const { data: access } = useQuery(accessQuery);
   return (
     <div className="min-h-dvh bg-background md:pl-60">
       <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r-2 border-border bg-sidebar p-4 md:flex">
@@ -38,6 +39,15 @@ export function AppShell({ children, flush = false }: { children: ReactNode; flu
               {label}
             </Link>
           ))}
+          {access?.is_admin ? (
+            <Link
+              to="/admin"
+              className="flex items-center gap-3 rounded-2xl border-2 border-transparent px-3 py-2.5 font-bold text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+            >
+              <ShieldCheck className="size-5" />
+              Admin
+            </Link>
+          ) : null}
         </nav>
         <div className="mt-auto rounded-2xl bg-muted p-3 text-sm">
           <p className="font-bold">{profile.agent_name || brand.defaultAgentName}</p>

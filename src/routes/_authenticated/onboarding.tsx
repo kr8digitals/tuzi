@@ -1,4 +1,4 @@
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { Link, createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -213,6 +213,9 @@ function Onboarding() {
             {reviewing ? "All set — just check the details" : `Question ${index + 1} of ${STEPS.length}`}
           </p>
         </div>
+        <Link to="/activate" className="ml-auto text-sm font-bold text-primary">
+          Activate first
+        </Link>
       </header>
 
       <div className="flex-1 space-y-4 pb-6">

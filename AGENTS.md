@@ -32,9 +32,11 @@ use the editor.
 ## Project rules
 
 - Product name, tagline and prices live only in `src/lib/brand.ts`; pages read them from there. Why: the product must be renameable without touching pages, and no page may name a specific institution.
-- Signed-in pages live under `src/routes/_authenticated/`, wrap their content in `AppShell`, and call `requireOnboarded` in the loader. Why: students must finish the tutor setup chat before any other page.
+- Signed-in pages live under `src/routes/_authenticated/`, wrap their content in `AppShell`, and call `requireActive` in the loader (`requireOnboarded` for settings; `/activate` and `/admin` have their own checks). Why: students finish the tutor setup chat first, then need a tester seat or a paid period to learn.
 - Students' rows are read and written from the browser through `src/lib/data.ts` under row-level security; server code is only for AI calls. Why: one place for queries and no service-role access.
 - All AI calls go through `@lovable.dev/ai-gateway` in `src/lib/*.server.ts`, called from `src/lib/ai.functions.ts` or `src/routes/api/chat.ts` (streaming tutor reply as plain text). Why: provider swap stays in one layer.
 - Lecture audio is never stored: recordings are cut into short self-contained slices in `use-lecture-recorder`, transcribed, and discarded. Why: privacy rule from the blueprint.
 - Study rules (quiz grading, points, streaks, course parsing) live in `src/lib/study.ts` with tests in `src/test/study.test.ts`.
 - The tutor chat is one saved conversation per student (no threads); the course picker only sets context for new messages. Why: the blueprint specifies one agent and one chat per student.
+- Access rules (tester seat, paid period, launch price) live in `src/lib/access.ts` with tests in `src/test/access.test.ts`; every AI endpoint re-checks access on the server with `callerHasAccess`. Why: the page redirect alone does not stop unpaid use.
+- Memberships, roles and launch settings are changed only through `admin_*` database functions that check the admin role; students cannot write them. Why: students must not be able to activate themselves.

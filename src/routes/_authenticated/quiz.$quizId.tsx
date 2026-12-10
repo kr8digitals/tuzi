@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { supabase } from "@/integrations/supabase/client";
 import { brand } from "@/lib/brand";
-import { UUID_RE, profileQuery, quizQuery, requireOnboarded } from "@/lib/data";
+import { UUID_RE, profileQuery, quizQuery, requireActive } from "@/lib/data";
 import { gradeQuiz } from "@/lib/study";
 import { cn } from "@/lib/utils";
 
@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_authenticated/quiz/$quizId")({
   head: () => ({ meta: [{ title: `Quiz — ${brand.name}` }, { name: "robots", content: "noindex" }] }),
   loader: async ({ context: { queryClient }, params }) => {
     if (!UUID_RE.test(params.quizId)) throw notFound();
-    await requireOnboarded(queryClient);
+    await requireActive(queryClient);
     await queryClient.ensureQueryData(quizQuery(params.quizId));
   },
   component: QuizPage,
