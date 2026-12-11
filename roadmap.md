@@ -2,7 +2,21 @@
 
 Built: sign-up, tutor setup chat, dashboard, tutor chat, lecture recording and notes → lesson + quiz, library, quizzes with points and streaks, settings.
 
-Open, in the blueprint's order:
+Built from the 11 Dec amendment: three plans with launch prices and a feature list held in the database, admin-started launch offer with server-clock countdown, admin history log, four admin emails, plan cards on the landing and activate pages.
+
+Open from the amendment (credits ran out mid-way; nothing below is started unless stated):
+
+- Check in the running app: new plan cards, starting and ending the launch offer, admin page, activate page. Only code checks and tests have run.
+- Admin: tabs for launch campaign settings (name, length, planned date, banner preview, results), plan and feature editor, sign-up funnel, history list, plan per student. Database functions exist; screens do not.
+- Mother Agent map: data builder is in `src/lib/network.ts`; the interactive map screen is not built.
+- Resumable tutor setup: columns exist (`onboarding_step`, `onboarding_courses`); the setup chat does not save per step yet.
+- Activate page: choosing a plan (`chosen_plan`) and showing the server quote (`price_quote`).
+- Tutor upgrade tips: tag parser and cooldown data exist; chat instructions, upgrade card and settings switch are not built.
+- Founder answers pending: see `.lovable/reviews/founder-decisions.md` (launch price first month vs recurring, 120 hours vs calendar days, storage meaning, fair use, Premium support).
+- Paystack checkout and renewals; email (needs an owned domain) and WhatsApp reminders; notification preferences.
+- Pro and Premium features themselves (shared catch-up, priority queue, analytics, study plans, offline, customisation, tutorial links, own AI key, exports) are listed as "Soon" and not built.
+
+Earlier open items:
 
 - Audio lessons: the tutor reading lessons aloud, voice choice, voice questions and spoken commands.
 - Payments: founder chose "Paystack, later". Prices are confirmed (₦7,500 a month, ₦3,500 first month, no limits). Until Paystack is connected, admins activate students by hand from the admin dashboard; then add checkout on the activate page and a payments record.

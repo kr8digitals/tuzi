@@ -3,14 +3,15 @@ import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-q
 import { useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
+import { ConfirmButton } from "@/components/confirm-button";
 import { Mascot } from "@/components/mascot";
 import { RouteError, RouteNotFound } from "@/components/route-states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
-import { brand, formatNaira, pricing } from "@/lib/brand";
-import { accessQuery, adminOverviewQuery, adminStudentsQuery, launchInfoQuery } from "@/lib/data";
+import { brand, formatNaira } from "@/lib/brand";
+import { accessQuery, adminOverviewQuery, adminStudentsQuery, pricingQuery } from "@/lib/data";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({ meta: [{ title: `Admin — ${brand.name}` }, { name: "robots", content: "noindex" }] }),
@@ -32,35 +33,31 @@ type Action = "tester_on" | "tester_off" | "add_month" | "end_paid";
 const day = (value: string | null) =>
   value ? new Date(value).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" }) : "—";
 
-// <input type="datetime-local"> works in local time without a zone.
-function toLocalInput(iso: string | null) {
-  if (!iso) return "";
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
 function Admin() {
   const queryClient = useQueryClient();
   const { data: overview } = useSuspenseQuery(adminOverviewQuery);
   const { data: students } = useSuspenseQuery(adminStudentsQuery);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "waiting" | "testers" | "paid">("all");
-  const [seats, setSeats] = useState(String(overview.num("tester_seats")));
-  const [offerEnd, setOfferEnd] = useState(toLocalInput(overview.offerEndsAt));
-  const n = overview.num;
+  const [seats, setSeats] = useState(String(overview.tester_seats));
+  const record: Record<string, unknown> = overview;
+  const n = (key: string) => {
+    const value = record[key];
+    return typeof value === "number" ? value : 0;
+  };
+  const c = overview.campaign;
   const now = Date.now();
 
   const refresh = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ["admin"] }),
-      queryClient.invalidateQueries({ queryKey: launchInfoQuery.queryKey }),
+      queryClient.invalidateQueries({ queryKey: pricingQuery.queryKey }),
       queryClient.invalidateQueries({ queryKey: accessQuery.queryKey }),
     ]);
 
   const setAccess = useMutation({
     mutationFn: async (input: { userId: string; action: Action }) => {
-      const { error } = await supabase.rpc("admin_set_access", {
+      const { error } = await supabase.rpc("admin_manage_access", {
         _user_id: input.userId,
         _action: input.action,
       });
@@ -77,10 +74,10 @@ function Admin() {
     mutationFn: async () => {
       const count = Number.parseInt(seats, 10);
       if (!Number.isFinite(count) || count < 0) throw new Error("Enter a number of seats.");
-      const { error } = await supabase.rpc("admin_update_settings", {
+      const { error } = await supabase.rpc("admin_save_settings", {
         _tester_seats: count,
-        // The generated type marks this as required; the database accepts "no end date".
-        _offer_ends_at: (offerEnd ? new Date(offerEnd).toISOString() : null) as string,
+        _upgrade_cooldown_days: overview.upgrade_cooldown_days || 7,
+        _upgrade_tips_enabled: overview.upgrade_tips_enabled,
       });
       if (error) throw error;
     },
@@ -89,6 +86,18 @@ function Admin() {
       toast.success("Launch settings saved");
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Could not save."),
+  });
+
+  const campaign = useMutation({
+    mutationFn: async (action: "activate" | "end") => {
+      const { error } = await supabase.rpc("admin_campaign", { _action: action });
+      if (error) throw error;
+    },
+    onSuccess: async () => {
+      await refresh();
+      toast.success("Launch offer updated");
+    },
+    onError: () => toast.error("The launch offer could not be changed."),
   });
 
   const rows = useMemo(() => {
@@ -110,7 +119,7 @@ function Admin() {
     ["Students", String(n("students")), `${n("new_this_week")} new this week`],
     ["Tutors created", String(n("tutors_created")), "finished setup"],
     ["Active this week", String(n("active_this_week")), "studied in the last 7 days"],
-    ["Paying", String(n("paying")), `≈ ${formatNaira(n("paying") * pricing.monthly)} a month at full price`],
+    ["Paying", String(n("paying")), `${formatNaira(n("revenue_30d"))} recorded in 30 days`],
     ["Waiting to activate", String(n("awaiting_activation")), "tutor ready, not paid"],
     ["Free testers", `${n("testers")} / ${n("tester_seats")}`, "seats taken"],
     ["Universities", String(n("universities")), "named by students"],
@@ -163,25 +172,52 @@ function Admin() {
               className="h-11 rounded-2xl border-2"
             />
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="offer-end">Launch offer ends (leave empty for no end date)</Label>
-            <Input
-              id="offer-end"
-              type="datetime-local"
-              value={offerEnd}
-              onChange={(e) => setOfferEnd(e.target.value)}
-              className="h-11 rounded-2xl border-2"
-            />
-          </div>
+          <div />
           <Button type="submit" variant="chunky" disabled={saveSettings.isPending}>
             {saveSettings.isPending ? "Saving…" : "Save"}
           </Button>
         </div>
-        <p className="text-sm text-muted-foreground">
-          The launch price is {formatNaira(pricing.launchOffer)} for a student's first month, then{" "}
-          {formatNaira(pricing.monthly)}. With an end date set, students see a live countdown and the launch
-          price stops on that date.
-        </p>
+        <div className="grid gap-3 rounded-2xl bg-muted p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+          <div className="min-w-0">
+            <p className="font-bold">
+              {c.active
+                ? "The launch offer is running"
+                : c.started_at
+                  ? "The launch offer has ended"
+                  : "The launch offer has not started"}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {c.active && c.ends_at
+                ? `It ends ${new Date(c.ends_at).toLocaleString("en-NG")} and prices then return to normal by themselves. ${c.subscriptions} launch subscriptions so far.`
+                : `Starting it gives every plan its launch price for ${c.hours} hours (${c.hours / 24} days). The countdown begins only when you press Start.`}
+            </p>
+          </div>
+          {c.active ? (
+            <ConfirmButton
+              trigger={
+                <Button type="button" variant="outline" className="rounded-2xl border-2 font-bold">
+                  End now
+                </Button>
+              }
+              title="End the launch offer now?"
+              description="All prices return to the regular prices straight away."
+              confirmLabel="End offer"
+              onConfirm={() => campaign.mutate("end")}
+            />
+          ) : (
+            <ConfirmButton
+              trigger={
+                <Button type="button" variant="chunky" disabled={campaign.isPending}>
+                  Start launch offer
+                </Button>
+              }
+              title="Start the launch offer now?"
+              description={`Every visitor sees the launch prices and a ${c.hours}-hour countdown from this moment.`}
+              confirmLabel="Start"
+              onConfirm={() => campaign.mutate("activate")}
+            />
+          )}
+        </div>
       </form>
 
       <section className="mt-6">

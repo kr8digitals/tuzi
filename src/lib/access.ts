@@ -1,15 +1,16 @@
 import { z } from "zod";
 
-import { pricing } from "@/lib/brand";
-
-// Client-safe access rules: who may use the app, and what the next payment costs.
+// Client-safe access and pricing rules. Prices, plans and features come from the server
+// (`pricing_info`, `my_access`, `price_quote`); nothing here decides what is charged.
 
 const accessSchema = z.object({
   is_tester: z.boolean(),
   paid_until: z.string().nullable(),
   first_paid_at: z.string().nullable(),
   is_admin: z.boolean(),
-  offer_ends_at: z.string().nullable(),
+  plan: z.string().nullable(),
+  features: z.array(z.string()),
+  upgrade_tip_due: z.boolean(),
 });
 export type Access = z.infer<typeof accessSchema>;
 
@@ -18,7 +19,9 @@ const NO_ACCESS: Access = {
   paid_until: null,
   first_paid_at: null,
   is_admin: false,
-  offer_ends_at: null,
+  plan: null,
+  features: [],
+  upgrade_tip_due: false,
 };
 
 export function parseAccess(value: unknown): Access {
@@ -38,27 +41,101 @@ export function accessKind(access: Access, now: Date = new Date()): AccessKind {
 
 export const hasAccess = (access: Access, now: Date = new Date()) => accessKind(access, now) !== "none";
 
-export function offerOpen(offerEndsAt: string | null, now: Date = new Date()): boolean {
-  return !offerEndsAt || new Date(offerEndsAt).getTime() > now.getTime();
-}
+// A feature is usable only when the server lists it for the student's plan.
+export const canUse = (access: Access, feature: string) => access.features.includes(feature);
 
-// The launch price applies to a student's first month only, and only while the offer is open.
-export function priceFor(
-  access: Pick<Access, "first_paid_at" | "offer_ends_at">,
-  now: Date = new Date(),
-): { amount: number; launch: boolean } {
-  const launch = !access.first_paid_at && offerOpen(access.offer_ends_at, now);
-  return { amount: launch ? pricing.launchOffer : pricing.monthly, launch };
-}
+const planSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  positioning: z.string(),
+  price: z.number(),
+  launch_price: z.number().nullable(),
+  storage_gb: z.number(),
+  badge: z.string(),
+  rank: z.number(),
+});
+export type Plan = z.infer<typeof planSchema>;
 
-const launchSchema = z.object({
+const featureSchema = z.object({
+  key: z.string(),
+  label: z.string(),
+  detail: z.string(),
+  min_plan: z.string(),
+  live: z.boolean(),
+});
+export type Feature = z.infer<typeof featureSchema>;
+
+const pricingSchema = z.object({
+  server_now: z.string(),
+  campaign: z.object({ active: z.boolean(), name: z.string(), ends_at: z.string().nullable() }),
   tester_seats: z.number(),
   tester_seats_left: z.number(),
-  offer_ends_at: z.string().nullable(),
+  plans: z.array(planSchema),
+  features: z.array(featureSchema),
 });
-export type LaunchInfo = z.infer<typeof launchSchema>;
+export type Pricing = z.infer<typeof pricingSchema>;
 
-export function parseLaunchInfo(value: unknown): LaunchInfo {
-  const parsed = launchSchema.safeParse(value);
-  return parsed.success ? parsed.data : { tester_seats: 0, tester_seats_left: 0, offer_ends_at: null };
+export const NO_PRICING: Pricing = {
+  server_now: new Date(0).toISOString(),
+  campaign: { active: false, name: "", ends_at: null },
+  tester_seats: 0,
+  tester_seats_left: 0,
+  plans: [],
+  features: [],
+};
+
+export function parsePricing(value: unknown): Pricing {
+  const parsed = pricingSchema.safeParse(value);
+  return parsed.success ? parsed.data : NO_PRICING;
+}
+
+// What a plan shows: the launch price only when the server sent one, with the exact saving.
+export function planPrice(plan: Pick<Plan, "price" | "launch_price">) {
+  const launch = plan.launch_price !== null && plan.launch_price < plan.price;
+  const amount = launch && plan.launch_price !== null ? plan.launch_price : plan.price;
+  const saving = plan.price - amount;
+  const percent = plan.price > 0 ? Math.round((saving / plan.price) * 10000) / 100 : 0;
+  return { amount, regular: plan.price, launch, saving, percent };
+}
+
+// A plan's own features, and the plan below it whose features it also includes.
+export function planFeatures(pricing: Pick<Pricing, "plans" | "features">, planId: string) {
+  const plan = pricing.plans.find((p) => p.id === planId);
+  const below = plan
+    ? pricing.plans.filter((p) => p.rank < plan.rank).sort((a, b) => b.rank - a.rank)[0]
+    : undefined;
+  return { own: pricing.features.filter((f) => f.min_plan === planId), includes: below ?? null };
+}
+
+export function nextPlan(pricing: Pick<Pricing, "plans">, planId: string | null): Plan | null {
+  const current = pricing.plans.find((p) => p.id === planId);
+  const higher = pricing.plans.filter((p) => p.rank > (current?.rank ?? 0)).sort((a, b) => a.rank - b.rank);
+  return higher[0] ?? null;
+}
+
+const quoteSchema = z.object({
+  plan: z.string(),
+  amount: z.number(),
+  launch: z.boolean(),
+  regular: z.number(),
+  days: z.number(),
+});
+export type Quote = z.infer<typeof quoteSchema>;
+export const parseQuote = (value: unknown): Quote | null => quoteSchema.safeParse(value).data ?? null;
+
+// The tutor ends a reply with [[upgrade:<plan>]] when a higher plan would help; the tag never shows.
+const UPGRADE_TAG = /\[\[upgrade:([a-z0-9_-]+)\]\]/gi;
+export function splitUpgradeTag(text: string): { text: string; plan: string | null } {
+  let plan: string | null = null;
+  const clean = text.replace(UPGRADE_TAG, (_match, id: string) => {
+    plan = id.toLowerCase();
+    return "";
+  });
+  return { text: clean.replace(/\[\[upgrade[^\]]*$/i, "").trimEnd(), plan };
+}
+
+// Time left on the campaign by the server's clock: `offset` is server time minus this device's time.
+export function campaignTimeLeft(endsAt: string | null, offset: number, deviceNow: number): number {
+  if (!endsAt) return 0;
+  return Math.max(0, new Date(endsAt).getTime() - (deviceNow + offset));
 }

@@ -1,14 +1,14 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { BookOpenCheck, Check, Headphones, Mic, Users } from "lucide-react";
+import { BookOpenCheck, Headphones, Mic, Users } from "lucide-react";
 
-import { LaunchPrice, TesterSeats } from "@/components/launch-offer";
+import { OfferCountdown, PlanCards, TesterSeats } from "@/components/launch-offer";
 
 import { Mascot } from "@/components/mascot";
 import { Button } from "@/components/ui/button";
-import { offerOpen } from "@/lib/access";
-import { benefits, brand, formatNaira, launchSaving, pricing } from "@/lib/brand";
-import { launchInfoQuery } from "@/lib/data";
+import { planPrice } from "@/lib/access";
+import { brand } from "@/lib/brand";
+import { pricingQuery } from "@/lib/data";
 
 const title = `${brand.name} — ${brand.tagline}`;
 
@@ -56,9 +56,10 @@ const STEPS = [
 ];
 
 function Landing() {
-  const { data: launch } = useQuery(launchInfoQuery);
-  const endsAt = launch?.offer_ends_at ?? null;
-  const offer = offerOpen(endsAt);
+  const { data: pricing } = useQuery(pricingQuery);
+  const offer = pricing?.campaign.active ?? false;
+  const endsAt = pricing?.campaign.ends_at ?? null;
+  const first = pricing?.plans[0];
   return (
     <div className="min-h-dvh bg-background">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 md:px-8">
@@ -85,9 +86,7 @@ function Landing() {
               href="#pricing"
               className="mb-4 inline-flex rounded-full bg-sun px-3 py-1 text-sm font-bold text-sun-foreground"
             >
-              {offer
-                ? `Launch offer: first month ${formatNaira(pricing.launchOffer)} instead of ${formatNaira(pricing.monthly)}`
-                : "For university students"}
+              {offer && first ? `Launch offer: ${planPrice(first).percent}% off every plan` : "For university students"}
             </a>
             <h1 className="text-5xl leading-[1.02] font-extrabold md:text-7xl">
               Your personal AI tutor, from lecture to exam.
@@ -161,43 +160,37 @@ function Landing() {
           </ol>
         </section>
 
-        <section id="pricing" className="mx-auto max-w-3xl scroll-mt-6 px-4 pb-20 md:px-8">
-          <div className="card-pop space-y-6 p-6 text-center sm:p-8">
-            <div>
-              <h2 className="text-3xl font-extrabold md:text-4xl">
-                {offer ? "Get in at the launch price" : "Simple student pricing"}
-              </h2>
-              <p className="mx-auto mt-2 max-w-md text-muted-foreground">
-                {offer
-                  ? `Students who join now pay less than half for their first month. Wait, and it's ${formatNaira(pricing.monthly)} from day one — ${formatNaira(launchSaving.amount)} more.`
-                  : "One plan. Everything included. No limits."}
-              </p>
+        <section id="pricing" className="mx-auto max-w-6xl scroll-mt-6 px-4 pb-20 md:px-8">
+          <div className="text-center">
+            <h2 className="text-3xl font-extrabold md:text-4xl">
+              {offer ? "Get in at the launch price" : "A plan for every course load"}
+            </h2>
+            <p className="mx-auto mt-2 max-w-xl text-muted-foreground">
+              {offer
+                ? "Every plan is less than half price for your first month. The offer is temporary and ends when the countdown does."
+                : "Create and personalise your tutor first. You only pay when it's ready to teach."}
+            </p>
+            {offer && endsAt && pricing ? (
+              <div className="mt-5">
+                <OfferCountdown endsAt={endsAt} offset={pricing.offset} />
+              </div>
+            ) : null}
+          </div>
+          {pricing ? (
+            <div className="mt-8">
+              <PlanCards pricing={pricing} />
             </div>
-            <LaunchPrice launch={offer} endsAt={endsAt} />
-            <ul className="mx-auto grid max-w-xl gap-3 text-left sm:grid-cols-2">
-              {benefits.map((benefit) => (
-                <li key={benefit.title} className="flex gap-2">
-                  <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                    <Check className="size-4" />
-                  </span>
-                  <span>
-                    <span className="block font-bold">{benefit.title}</span>
-                    <span className="block text-sm text-muted-foreground">{benefit.body}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <TesterSeats info={launch} />
-            <div>
-              <Button asChild variant="chunky" size="xl">
-                <Link to="/auth" search={{ mode: "signup" }}>
-                  {launch && launch.tester_seats_left > 0 ? "Claim a free seat" : "Create my tutor"}
-                </Link>
-              </Button>
-              <p className="mt-3 text-sm text-muted-foreground">
-                Create and personalise your tutor first. You only pay when it's ready to teach.
-              </p>
-            </div>
+          ) : null}
+          <p className="mt-4 text-center text-sm text-muted-foreground">
+            {brand.fairUse} Features marked "Soon" are not open yet.
+          </p>
+          <div className="mx-auto mt-6 max-w-xl space-y-5 text-center">
+            <TesterSeats info={pricing} />
+            <Button asChild variant="chunky" size="xl">
+              <Link to="/auth" search={{ mode: "signup" }}>
+                {pricing && pricing.tester_seats_left > 0 ? "Claim a free seat" : "Create my tutor"}
+              </Link>
+            </Button>
           </div>
         </section>
       </main>

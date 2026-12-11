@@ -4,13 +4,13 @@ import { Check } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { LaunchPrice, TesterSeats } from "@/components/launch-offer";
+import { OfferCountdown, PlanCards, TesterSeats } from "@/components/launch-offer";
 import { Mascot } from "@/components/mascot";
 import { RouteError, RouteNotFound } from "@/components/route-states";
 import { Button } from "@/components/ui/button";
-import { accessKind, priceFor } from "@/lib/access";
-import { benefits, brand, formatNaira } from "@/lib/brand";
-import { accessQuery, launchInfoQuery, profileQuery } from "@/lib/data";
+import { accessKind } from "@/lib/access";
+import { benefits, brand } from "@/lib/brand";
+import { accessQuery, pricingQuery, profileQuery } from "@/lib/data";
 
 export const Route = createFileRoute("/_authenticated/activate")({
   head: () => ({ meta: [{ title: `Activate your tutor — ${brand.name}` }, { name: "robots", content: "noindex" }] }),
@@ -18,7 +18,7 @@ export const Route = createFileRoute("/_authenticated/activate")({
     await Promise.all([
       queryClient.ensureQueryData(profileQuery),
       queryClient.fetchQuery(accessQuery),
-      queryClient.ensureQueryData(launchInfoQuery),
+      queryClient.ensureQueryData(pricingQuery),
     ]);
   },
   component: Activate,
@@ -30,10 +30,9 @@ function Activate() {
   const queryClient = useQueryClient();
   const { data: profile } = useSuspenseQuery(profileQuery);
   const { data: access } = useSuspenseQuery(accessQuery);
-  const { data: launch } = useSuspenseQuery(launchInfoQuery);
+  const { data: pricing } = useSuspenseQuery(pricingQuery);
   const [checking, setChecking] = useState(false);
   const kind = accessKind(access);
-  const price = priceFor(access);
   const agent = profile.agent_name || "Your tutor";
   const student = profile.preferred_name;
 
@@ -56,7 +55,7 @@ function Activate() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 py-8">
+    <div className="mx-auto w-full max-w-5xl px-4 py-8">
       <div className="flex items-start gap-3">
         <Mascot color={profile.agent_avatar} mood="cheer" className="size-16 shrink-0" />
         <div className="rounded-3xl rounded-tl-md bg-muted px-4 py-3">
@@ -95,13 +94,15 @@ function Activate() {
       {kind === "none" ? (
         <div className="card-pop mt-6 space-y-5 p-6 text-center sm:p-8">
           <h1 className="text-3xl font-extrabold">Activate {profile.onboarded ? agent : "your tutor"}</h1>
-          <LaunchPrice launch={price.launch} endsAt={access.offer_ends_at} />
+          {pricing.campaign.active && pricing.campaign.ends_at ? (
+            <OfferCountdown endsAt={pricing.campaign.ends_at} offset={pricing.offset} />
+          ) : null}
+          <PlanCards pricing={pricing} />
           <div className="rounded-3xl bg-secondary p-4 text-left text-secondary-foreground">
-            <p className="font-bold">Payment for {formatNaira(price.amount)} opens here shortly.</p>
+            <p className="font-bold">Online payment opens here shortly.</p>
             <p className="text-sm">
-              Your account{profile.onboarded ? `, ${agent}` : ""} and your{" "}
-              {price.launch ? "launch price" : "place"} are saved. Once your payment is confirmed, every
-              feature switches on.
+              Your account{profile.onboarded ? ` and ${agent}` : ""} are saved. Once your payment is confirmed, your
+              plan switches on.
             </p>
           </div>
           <div className="flex flex-wrap justify-center gap-3">
@@ -139,7 +140,7 @@ function Activate() {
 
       {kind === "none" ? (
         <div className="mt-6">
-          <TesterSeats info={launch} />
+          <TesterSeats info={pricing} />
         </div>
       ) : null}
     </div>

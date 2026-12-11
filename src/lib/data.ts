@@ -2,7 +2,9 @@ import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { notFound, redirect } from "@tanstack/react-router";
 
 import { supabase } from "@/integrations/supabase/client";
-import { hasAccess, parseAccess, parseLaunchInfo } from "@/lib/access";
+import { hasAccess, parseAccess, parsePricing, parseQuote } from "@/lib/access";
+import { parseAudit, parseCatalog, parseOverview } from "@/lib/admin";
+import { parseNetworkRows } from "@/lib/network";
 import { parseQuestions } from "@/lib/study";
 
 // Browser-side reads of the signed-in student's own rows (row-level security scopes them).
@@ -135,16 +137,30 @@ export const accessQuery = queryOptions({
   },
 });
 
-// Public launch facts: free tester seats left and when the launch offer ends.
-export const launchInfoQuery = queryOptions({
-  queryKey: ["launch-info"],
+// Public plans, prices and the launch campaign. `offset` is server time minus this device's
+// time, so countdowns follow the server clock.
+export const pricingQuery = queryOptions({
+  queryKey: ["pricing"],
   staleTime: 30_000,
   queryFn: async () => {
-    const { data, error } = await supabase.rpc("launch_info");
+    const { data, error } = await supabase.rpc("pricing_info");
     if (error) throw error;
-    return parseLaunchInfo(data);
+    const pricing = parsePricing(data);
+    return { ...pricing, offset: new Date(pricing.server_now).getTime() - Date.now() };
   },
 });
+
+// What the signed-in student would pay for a plan right now, decided by the server.
+export const quoteQuery = (planId: string) =>
+  queryOptions({
+    queryKey: ["pricing", "quote", planId],
+    staleTime: 15_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("price_quote", { _plan: planId });
+      if (error) throw error;
+      return parseQuote(data);
+    },
+  });
 
 // Learning pages need a finished tutor setup and an active membership (or a free tester seat).
 export async function requireActive(queryClient: QueryClient) {
@@ -159,13 +175,8 @@ export const adminOverviewQuery = queryOptions({
   queryFn: async () => {
     const { data, error } = await supabase.rpc("admin_overview");
     if (error) throw error;
-    const record = data && typeof data === "object" && !Array.isArray(data) ? data : {};
-    const num = (key: string) => {
-      const value = record[key];
-      return typeof value === "number" ? value : 0;
-    };
-    const ends = record["offer_ends_at"];
-    return { num, offerEndsAt: typeof ends === "string" ? ends : null };
+    const overview = parseOverview(data);
+    return { ...overview, offset: new Date(overview.server_now).getTime() - Date.now() };
   },
 });
 
@@ -175,6 +186,33 @@ export const adminStudentsQuery = queryOptions({
     const { data, error } = await supabase.rpc("admin_students");
     if (error) throw error;
     return data;
+  },
+});
+
+export const adminCatalogQuery = queryOptions({
+  queryKey: ["admin", "catalog"],
+  queryFn: async () => {
+    const { data, error } = await supabase.rpc("admin_catalog");
+    if (error) throw error;
+    return parseCatalog(data);
+  },
+});
+
+export const adminAuditQuery = queryOptions({
+  queryKey: ["admin", "audit"],
+  queryFn: async () => {
+    const { data, error } = await supabase.rpc("admin_audit");
+    if (error) throw error;
+    return parseAudit(data);
+  },
+});
+
+export const adminNetworkQuery = queryOptions({
+  queryKey: ["admin", "network"],
+  queryFn: async () => {
+    const { data, error } = await supabase.rpc("admin_network");
+    if (error) throw error;
+    return parseNetworkRows(data);
   },
 });
 

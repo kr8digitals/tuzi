@@ -76,6 +76,8 @@
   --color-sun: var(--sun);
   --color-sun-foreground: var(--sun-foreground);
   --color-coral: var(--coral);
+  --color-space: var(--space);
+  --color-space-foreground: var(--space-foreground);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
 }
@@ -101,6 +103,9 @@
   --sun-deep: oklch(0.74 0.15 80);
   --sun-foreground: oklch(0.28 0.06 70);
   --coral: oklch(0.72 0.17 30);
+  --space: oklch(0.17 0.06 285);
+  --space-foreground: oklch(0.94 0.02 285);
+  --space-line: oklch(0.72 0.14 285);
   --success: oklch(0.72 0.17 155);
   --success-foreground: oklch(0.25 0.06 155);
   --mascot-ink: oklch(0.22 0.05 285);
@@ -145,6 +150,9 @@
   --sun-deep: oklch(0.7 0.14 80);
   --sun-foreground: oklch(0.25 0.06 70);
   --coral: oklch(0.74 0.16 30);
+  --space: oklch(0.13 0.05 285);
+  --space-foreground: oklch(0.94 0.02 285);
+  --space-line: oklch(0.72 0.14 285);
   --success: oklch(0.76 0.16 155);
   --success-foreground: oklch(0.2 0.06 155);
   --mascot-ink: oklch(0.22 0.05 285);

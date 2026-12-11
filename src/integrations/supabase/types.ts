@@ -17,25 +17,77 @@ export type Database = {
       app_settings: {
         Row: {
           admin_emails: string[]
+          campaign_ends_at: string | null
+          campaign_hours: number
+          campaign_name: string
+          campaign_planned_at: string | null
+          campaign_started_at: string | null
+          campaign_started_by: string | null
           id: boolean
           offer_ends_at: string | null
           tester_seats: number
           updated_at: string
+          upgrade_cooldown_days: number
+          upgrade_tips_enabled: boolean
         }
         ComputedFields: never
         Insert: {
           admin_emails?: string[]
+          campaign_ends_at?: string | null
+          campaign_hours?: number
+          campaign_name?: string
+          campaign_planned_at?: string | null
+          campaign_started_at?: string | null
+          campaign_started_by?: string | null
           id?: boolean
           offer_ends_at?: string | null
           tester_seats?: number
           updated_at?: string
+          upgrade_cooldown_days?: number
+          upgrade_tips_enabled?: boolean
         }
         Update: {
           admin_emails?: string[]
+          campaign_ends_at?: string | null
+          campaign_hours?: number
+          campaign_name?: string
+          campaign_planned_at?: string | null
+          campaign_started_at?: string | null
+          campaign_started_by?: string | null
           id?: boolean
           offer_ends_at?: string | null
           tester_seats?: number
           updated_at?: string
+          upgrade_cooldown_days?: number
+          upgrade_tips_enabled?: boolean
+        }
+        Relationships: []
+      }
+      audit_log: {
+        Row: {
+          action: string
+          actor: string | null
+          actor_email: string
+          created_at: string
+          details: NonNullable<Json>
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor?: string | null
+          actor_email?: string
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: string
+        }
+        Update: {
+          action?: string
+          actor?: string | null
+          actor_email?: string
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: string
         }
         Relationships: []
       }
@@ -166,6 +218,7 @@ export type Database = {
           first_paid_at: string | null
           is_tester: boolean
           paid_until: string | null
+          plan: string
           user_id: string
         }
         ComputedFields: never
@@ -174,6 +227,7 @@ export type Database = {
           first_paid_at?: string | null
           is_tester?: boolean
           paid_until?: string | null
+          plan?: string
           user_id: string
         }
         Update: {
@@ -181,9 +235,17 @@ export type Database = {
           first_paid_at?: string | null
           is_tester?: boolean
           paid_until?: string | null
+          plan?: string
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "memberships_plan_fkey"
+            columns: ["plan"]
+            isOneToOne: false
+            referencedRelation: "plans"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "memberships_user_id_fkey"
             columns: ["user_id"]
@@ -193,11 +255,88 @@ export type Database = {
           },
         ]
       }
+      plan_features: {
+        Row: {
+          detail: string
+          key: string
+          label: string
+          live: boolean
+          min_plan: string
+          sort: number
+        }
+        ComputedFields: never
+        Insert: {
+          detail?: string
+          key: string
+          label: string
+          live?: boolean
+          min_plan: string
+          sort?: number
+        }
+        Update: {
+          detail?: string
+          key?: string
+          label?: string
+          live?: boolean
+          min_plan?: string
+          sort?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plan_features_min_plan_fkey"
+            columns: ["min_plan"]
+            isOneToOne: false
+            referencedRelation: "plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      plans: {
+        Row: {
+          badge: string
+          id: string
+          launch_price: number
+          name: string
+          positioning: string
+          price: number
+          priority: number
+          rank: number
+          storage_gb: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          badge?: string
+          id: string
+          launch_price: number
+          name: string
+          positioning?: string
+          price: number
+          priority?: number
+          rank: number
+          storage_gb?: number
+          updated_at?: string
+        }
+        Update: {
+          badge?: string
+          id?: string
+          launch_price?: number
+          name?: string
+          positioning?: string
+          price?: number
+          priority?: number
+          rank?: number
+          storage_gb?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           agent_avatar: string
           agent_name: string
           agent_tone: string
+          chosen_plan: string | null
           created_at: string
           department: string
           faculty: string
@@ -206,12 +345,15 @@ export type Database = {
           institution: string
           level: string
           onboarded: boolean
+          onboarding_courses: string
+          onboarding_step: number
           preferred_name: string
           program: string
           recording_consent_at: string | null
           semester: string
           study_style: string
           updated_at: string
+          upgrade_tips: boolean
           xp: number
         }
         ComputedFields: never
@@ -219,6 +361,7 @@ export type Database = {
           agent_avatar?: string
           agent_name?: string
           agent_tone?: string
+          chosen_plan?: string | null
           created_at?: string
           department?: string
           faculty?: string
@@ -227,18 +370,22 @@ export type Database = {
           institution?: string
           level?: string
           onboarded?: boolean
+          onboarding_courses?: string
+          onboarding_step?: number
           preferred_name?: string
           program?: string
           recording_consent_at?: string | null
           semester?: string
           study_style?: string
           updated_at?: string
+          upgrade_tips?: boolean
           xp?: number
         }
         Update: {
           agent_avatar?: string
           agent_name?: string
           agent_tone?: string
+          chosen_plan?: string | null
           created_at?: string
           department?: string
           faculty?: string
@@ -247,15 +394,26 @@ export type Database = {
           institution?: string
           level?: string
           onboarded?: boolean
+          onboarding_courses?: string
+          onboarding_step?: number
           preferred_name?: string
           program?: string
           recording_consent_at?: string | null
           semester?: string
           study_style?: string
           updated_at?: string
+          upgrade_tips?: boolean
           xp?: number
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "profiles_chosen_plan_fkey"
+            columns: ["chosen_plan"]
+            isOneToOne: false
+            referencedRelation: "plans"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       quiz_attempts: {
         Row: {
@@ -332,6 +490,98 @@ export type Database = {
           },
         ]
       }
+      subscription_events: {
+        Row: {
+          actor: string | null
+          amount: number
+          created_at: string
+          id: string
+          kind: string
+          launch_price: boolean
+          plan: string | null
+          source: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor?: string | null
+          amount?: number
+          created_at?: string
+          id?: string
+          kind: string
+          launch_price?: boolean
+          plan?: string | null
+          source?: string
+          user_id: string
+        }
+        Update: {
+          actor?: string | null
+          amount?: number
+          created_at?: string
+          id?: string
+          kind?: string
+          launch_price?: boolean
+          plan?: string | null
+          source?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscription_events_plan_fkey"
+            columns: ["plan"]
+            isOneToOne: false
+            referencedRelation: "plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subscription_events_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      upgrade_prompts: {
+        Row: {
+          created_at: string
+          id: string
+          outcome: string
+          plan: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          outcome?: string
+          plan: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          outcome?: string
+          plan?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "upgrade_prompts_plan_fkey"
+            columns: ["plan"]
+            isOneToOne: false
+            referencedRelation: "plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "upgrade_prompts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           id: string
@@ -356,15 +606,45 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_audit: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          action: string
+          actor_email: string
+          created_at: string
+          details: Json
+          id: string
+        }[]
+      }
+      admin_campaign: {
+        Args: {
+          _action: string
+          _hours?: number
+          _name?: string
+          _planned_at?: string
+        }
+        Returns: undefined
+      }
+      admin_catalog: { Args: Record<PropertyKey, never>; Returns: Json }
+      admin_manage_access: {
+        Args: { _action: string; _plan?: string; _user_id: string }
+        Returns: undefined
+      }
+      admin_network: { Args: Record<PropertyKey, never>; Returns: Json }
       admin_overview: { Args: Record<PropertyKey, never>; Returns: Json }
-      admin_set_access: {
-        Args: { _action: string; _user_id: string }
+      admin_save_settings: {
+        Args: {
+          _tester_seats: number
+          _upgrade_cooldown_days: number
+          _upgrade_tips_enabled: boolean
+        }
         Returns: undefined
       }
       admin_students: {
         Args: Record<PropertyKey, never>
         Returns: {
           agent_name: string
+          chosen_plan: string
           department: string
           email: string
           id: string
@@ -375,16 +655,32 @@ export type Database = {
           lectures: number
           level: string
           onboarded: boolean
+          onboarding_step: number
           paid_until: string
+          plan: string
           preferred_name: string
           quizzes_taken: number
           tutor_messages: number
         }[]
       }
-      admin_update_settings: {
-        Args: { _offer_ends_at: string; _tester_seats: number }
+      admin_update_feature: {
+        Args: { _key: string; _live: boolean; _min_plan: string }
         Returns: undefined
       }
+      admin_update_plan: {
+        Args: {
+          _badge: string
+          _id: string
+          _launch_price: number
+          _name: string
+          _positioning: string
+          _price: number
+          _storage_gb: number
+        }
+        Returns: undefined
+      }
+      campaign_active: { Args: Record<PropertyKey, never>; Returns: boolean }
+      has_feature: { Args: { _key: string }; Returns: boolean }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -393,7 +689,14 @@ export type Database = {
         Returns: boolean
       }
       launch_info: { Args: Record<PropertyKey, never>; Returns: Json }
+      log_admin: {
+        Args: { _action: string; _details: Json }
+        Returns: undefined
+      }
       my_access: { Args: Record<PropertyKey, never>; Returns: Json }
+      my_plan: { Args: Record<PropertyKey, never>; Returns: string }
+      price_quote: { Args: { _plan: string }; Returns: Json }
+      pricing_info: { Args: Record<PropertyKey, never>; Returns: Json }
       require_admin: { Args: Record<PropertyKey, never>; Returns: undefined }
     }
     Enums: {
