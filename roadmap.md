@@ -12,7 +12,7 @@ Open from the amendment (credits ran out mid-way; nothing below is started unles
 - Resumable tutor setup: columns exist (`onboarding_step`, `onboarding_courses`); the setup chat does not save per step yet.
 - Activate page: choosing a plan (`chosen_plan`) and showing the server quote (`price_quote`).
 - Tutor upgrade tips: tag parser and cooldown data exist; chat instructions, upgrade card and settings switch are not built.
-- Founder answers pending: see `.lovable/reviews/founder-decisions.md` (confirmed: launch price first month only, 120 hours from Start, storage is total space held; still open: fair use, Premium support).
+- Founder answers pending: see `.lovable/reviews/founder-decisions.md` (confirmed: launch price first month only, 120 hours from Start, storage is total space held, truly unlimited with no hour threshold; still open: Premium support).
 - Paystack checkout and renewals; email (needs an owned domain) and WhatsApp reminders; notification preferences.
 - Pro and Premium features themselves (shared catch-up, priority queue, analytics, study plans, offline, customisation, tutorial links, own AI key, exports) are listed as "Soon" and not built.
 

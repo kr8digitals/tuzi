@@ -15,6 +15,8 @@ I'm building with the recommended option for each until you answer. None of thes
 - **Upload allowance that resets every month.** A student could add 5 GB every month and keep all of it, so stored files (and your cost) grow without limit.
 
 ## 4. "Unlimited" and fair use
+
+**Decided 12 Dec 2026: truly unlimited.** No hour threshold and no slower queue. Only the anti-abuse line applies (personal use, one recording at a time, no shared or automated accounts).
 Rough cost per student, from public list prices for the kind of AI models in use (not yet measured on your account):
 - Recording and transcribing one hour of lecture: about ₦500–₦600.
 - A typical month (around 20 lecture hours, daily tutor chats, some voice): about ₦12,000–₦15,000 in AI costs, which is more than the ₦7,500 Starter price.
