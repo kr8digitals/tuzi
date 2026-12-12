@@ -255,6 +255,69 @@ export type Database = {
           },
         ]
       }
+      payments: {
+        Row: {
+          access_code: string | null
+          amount: number
+          authorization_url: string | null
+          created_at: string
+          currency: string
+          days: number
+          id: string
+          launch: boolean
+          paid_at: string | null
+          paystack_id: string | null
+          plan: string
+          reference: string
+          regular: number
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          access_code?: string | null
+          amount: number
+          authorization_url?: string | null
+          created_at?: string
+          currency?: string
+          days?: number
+          id?: string
+          launch?: boolean
+          paid_at?: string | null
+          paystack_id?: string | null
+          plan: string
+          reference: string
+          regular: number
+          status?: string
+          user_id: string
+        }
+        Update: {
+          access_code?: string | null
+          amount?: number
+          authorization_url?: string | null
+          created_at?: string
+          currency?: string
+          days?: number
+          id?: string
+          launch?: boolean
+          paid_at?: string | null
+          paystack_id?: string | null
+          plan?: string
+          reference?: string
+          regular?: number
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payments_plan_fkey"
+            columns: ["plan"]
+            isOneToOne: false
+            referencedRelation: "plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       plan_features: {
         Row: {
           detail: string
@@ -679,7 +742,37 @@ export type Database = {
         }
         Returns: undefined
       }
+      begin_payment: {
+        Args: { _plan: string }
+        Returns: {
+          access_code: string | null
+          amount: number
+          authorization_url: string | null
+          created_at: string
+          currency: string
+          days: number
+          id: string
+          launch: boolean
+          paid_at: string | null
+          paystack_id: string | null
+          plan: string
+          reference: string
+          regular: number
+          status: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "payments"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       campaign_active: { Args: Record<PropertyKey, never>; Returns: boolean }
+      complete_payment: {
+        Args: { _paystack_id: string; _reference: string }
+        Returns: boolean
+      }
       has_feature: { Args: { _key: string }; Returns: boolean }
       has_role: {
         Args: {
