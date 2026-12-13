@@ -16,10 +16,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { brand } from "@/lib/brand";
 import { accessKind } from "@/lib/access";
 import { accessQuery, profileQuery, requireOnboarded } from "@/lib/data";
+import { voicesForPlan, describeVoicePlanBenefits, type PlanId } from "@/lib/voices";
+import { getSelectedVoiceId, setSelectedVoiceId } from "@/lib/voice-settings";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/settings")({
-  head: () => ({ meta: [{ title: `Settings — ${brand.name}` }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: `Settings — ${brand.name}` }, { name: "robots", content: "noindex" }],
+  }),
   loader: async ({ context: { queryClient } }) => {
     await requireOnboarded(queryClient);
     await queryClient.ensureQueryData(accessQuery);
@@ -57,8 +61,15 @@ function SettingsPage() {
     agent_name: profile.agent_name,
     agent_avatar: profile.agent_avatar,
     agent_tone: profile.agent_tone,
+    upgrade_tips: profile.upgrade_tips,
   });
-  const set = (key: keyof typeof form, value: string) => setForm((prev) => ({ ...prev, [key]: value }));
+  const [voiceId, setVoiceId] = useState(() => getSelectedVoiceId(profile.id));
+  const planId: PlanId =
+    access.plan === "pro" || access.plan === "premium" ? access.plan : "starter";
+  const planName = planId === "premium" ? "Premium" : planId === "pro" ? "Pro" : "Starter";
+  const availableVoices = voicesForPlan(planId);
+  const set = (key: keyof typeof form, value: string) =>
+    setForm((prev) => ({ ...prev, [key]: value }));
 
   const save = useMutation({
     mutationFn: async () => {
@@ -89,7 +100,13 @@ function SettingsPage() {
 
   const deleteData = useMutation({
     mutationFn: async () => {
-      for (const table of ["chat_messages", "quiz_attempts", "quizzes", "lectures", "courses"] as const) {
+      for (const table of [
+        "chat_messages",
+        "quiz_attempts",
+        "quizzes",
+        "lectures",
+        "courses",
+      ] as const) {
         const { error } = await supabase.from(table).delete().eq("user_id", profile.id);
         if (error) throw error;
       }
@@ -101,6 +118,35 @@ function SettingsPage() {
       toast.success("Your study data was deleted");
     },
     onError: () => toast.error("Your study data could not be deleted."),
+  });
+
+  const exportMine = useMutation({
+    mutationFn: async () => {
+      const [courses, lectures, quizzes, attempts, messages] = await Promise.all([
+        supabase.from("courses").select("*").order("created_at"),
+        supabase.from("lectures").select("*").order("created_at"),
+        supabase.from("quizzes").select("*").order("created_at"),
+        supabase.from("quiz_attempts").select("*").order("created_at"),
+        supabase.from("chat_messages").select("*").order("created_at"),
+      ]);
+      const payload = {
+        exported_at: new Date().toISOString(),
+        profile,
+        courses: courses.data ?? [],
+        lectures: lectures.data ?? [],
+        quizzes: quizzes.data ?? [],
+        quiz_attempts: attempts.data ?? [],
+        chat_messages: messages.data ?? [],
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `tuzi-data-export-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    },
+    onError: () => toast.error("Your data could not be exported."),
   });
 
   async function signOut() {
@@ -153,7 +199,12 @@ function SettingsPage() {
           <h2 className="text-xl font-bold">Your tutor</h2>
           <div className="space-y-1.5">
             <Label htmlFor="agent_name">Tutor's name</Label>
-            <Input id="agent_name" value={form.agent_name} onChange={(e) => set("agent_name", e.target.value)} className="h-11 rounded-2xl border-2" />
+            <Input
+              id="agent_name"
+              value={form.agent_name}
+              onChange={(e) => set("agent_name", e.target.value)}
+              className="h-11 rounded-2xl border-2"
+            />
           </div>
           <div>
             <p className="mb-2 text-sm font-medium">Look</p>
@@ -191,13 +242,66 @@ function SettingsPage() {
                   onClick={() => set("agent_tone", value)}
                   className={cn(
                     "rounded-2xl border-2 px-4 py-2 font-bold",
-                    form.agent_tone === value ? "border-primary bg-secondary text-secondary-foreground" : "border-border",
+                    form.agent_tone === value
+                      ? "border-primary bg-secondary text-secondary-foreground"
+                      : "border-border",
                   )}
                 >
                   {label}
                 </button>
               ))}
             </div>
+          </div>
+          <div>
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium">Voice</p>
+                <p className="text-xs text-muted-foreground">
+                  {describeVoicePlanBenefits(planId)}. Pick the voice you want{" "}
+                  {form.agent_name || "Tuzi"} to use.
+                </p>
+              </div>
+              <p className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs font-bold text-muted-foreground">
+                {planName}
+              </p>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {availableVoices.map((v) => {
+                const selected = voiceId === v.id;
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => {
+                      setVoiceId(v.id);
+                      setSelectedVoiceId(profile.id, v.id);
+                      toast.success(`${v.name} selected.`);
+                    }}
+                    className={cn(
+                      "rounded-2xl border-2 px-4 py-3 text-left",
+                      selected
+                        ? "border-primary bg-secondary"
+                        : "border-border hover:border-primary/50",
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-bold">{v.name}</p>
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        {v.gender === "neutral"
+                          ? "Default"
+                          : `${v.gender}${v.accent !== "neutral" ? ` · ${v.accent}` : ""}`}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm text-muted-foreground">{v.description}</p>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Voice selection saves on this device now. Lovable can connect the same setting to your
+              account profile for cross-device sync.
+            </p>
           </div>
         </section>
 
@@ -207,7 +311,12 @@ function SettingsPage() {
             {FIELDS.map(([key, label]) => (
               <div key={key} className="space-y-1.5">
                 <Label htmlFor={key}>{label}</Label>
-                <Input id={key} value={form[key]} onChange={(e) => set(key, e.target.value)} className="h-11 rounded-2xl border-2" />
+                <Input
+                  id={key}
+                  value={form[key]}
+                  onChange={(e) => set(key, e.target.value)}
+                  className="h-11 rounded-2xl border-2"
+                />
               </div>
             ))}
           </div>
@@ -228,13 +337,48 @@ function SettingsPage() {
         <Switch id="dark-mode" checked={dark} onCheckedChange={toggle} />
       </section>
 
+      <section className="card-pop mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-5">
+        <div className="min-w-0">
+          <Label htmlFor="upgrade-tips" className="text-base font-bold">
+            Study upgrade tips
+          </Label>
+          <p className="text-sm text-muted-foreground">
+            Let {profile.agent_name || "your tutor"} occasionally suggest a higher plan when it
+            would genuinely help.
+          </p>
+        </div>
+        <Switch
+          id="upgrade-tips"
+          checked={form.upgrade_tips}
+          onCheckedChange={(checked) => {
+            setForm((prev) => ({ ...prev, upgrade_tips: checked }));
+            void supabase
+              .from("profiles")
+              .update({ upgrade_tips: checked, updated_at: new Date().toISOString() })
+              .eq("id", profile.id)
+              .then(({ error }) => {
+                if (error) toast.error("Could not save preference.");
+                else void queryClient.invalidateQueries({ queryKey: profileQuery.queryKey });
+              });
+          }}
+        />
+      </section>
+
       <section className="card-pop mt-4 space-y-4 p-5">
         <h2 className="text-xl font-bold">Privacy</h2>
         <p className="text-muted-foreground">
-          Your lectures, lessons and chats are private to you. Lecture audio is not kept after it has been
-          written up.
+          Your lectures, lessons and chats are private to you. Lecture audio is not kept after it
+          has been written up.
         </p>
         <div className="flex flex-wrap gap-3">
+          <Button
+            variant="outline"
+            className="rounded-2xl border-2 font-bold"
+            onClick={() => exportMine.mutate()}
+            disabled={exportMine.isPending}
+          >
+            {exportMine.isPending ? "Exporting…" : "Export my data"}
+          </Button>
           <ConfirmButton
             trigger={
               <Button variant="outline" className="rounded-2xl border-2 font-bold">
@@ -257,6 +401,14 @@ function SettingsPage() {
             confirmLabel="Delete everything"
             onConfirm={() => deleteData.mutate()}
           />
+        </div>
+        <div className="flex flex-wrap gap-4 text-sm font-bold">
+          <Link to="/terms" className="text-primary hover:underline">
+            Terms of Service
+          </Link>
+          <Link to="/privacy" className="text-primary hover:underline">
+            Privacy Policy
+          </Link>
         </div>
       </section>
 

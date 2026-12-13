@@ -14,6 +14,7 @@ const bodySchema = z.object({
   message: z.string().trim().min(1).max(8000),
   courseId: z.string().uuid().nullable(),
   mode: z.enum(["teach", "revision", "exam", "discuss", "deep"]),
+  marathon: z.boolean().optional(),
 });
 
 const fail = (status: number, error: string) =>
@@ -33,33 +34,49 @@ export const Route = createFileRoute("/api/chat")({
         if (!(await callerHasAccess(supabase))) return fail(402, NOT_ACTIVE);
         const parsed = bodySchema.safeParse(await request.json().catch(() => null));
         if (!parsed.success) return fail(400, "That message could not be sent.");
-        const { message, courseId, mode } = parsed.data;
+        const { message, courseId, mode, marathon } = parsed.data;
+        const noteLimit = marathon ? 12 : courseId ? 8 : 5;
 
-        const [profile, course, history, notes] = await Promise.all([
-          supabase.from("profiles").select("*").eq("id", userId).single(),
-          courseId
-            ? supabase.from("courses").select("code, title, lecturer").eq("id", courseId).maybeSingle()
-            : Promise.resolve({ data: null }),
-          supabase
-            .from("chat_messages")
-            .select("role, content")
-            .order("created_at", { ascending: false })
-            .limit(24),
-          courseId
-            ? supabase
-                .from("lectures")
-                .select("title, summary")
-                .eq("course_id", courseId)
-                .eq("status", "ready")
-                .order("created_at", { ascending: false })
-                .limit(4)
-            : supabase
-                .from("lectures")
-                .select("title, summary")
-                .eq("status", "ready")
-                .order("created_at", { ascending: false })
-                .limit(3),
-        ]);
+        const [profile, course, history, recentNotes, allLectures, allCourses, accessRes] =
+          await Promise.all([
+            supabase.from("profiles").select("*").eq("id", userId).single(),
+            courseId
+              ? supabase
+                  .from("courses")
+                  .select("code, title, lecturer")
+                  .eq("id", courseId)
+                  .maybeSingle()
+              : Promise.resolve({ data: null }),
+            supabase
+              .from("chat_messages")
+              .select("role, content")
+              .order("created_at", { ascending: false })
+              .limit(24),
+            courseId
+              ? supabase
+                  .from("lectures")
+                  .select("title, topic, summary, lesson, created_at")
+                  .eq("course_id", courseId)
+                  .eq("status", "ready")
+                  .order("created_at", { ascending: false })
+                  .limit(noteLimit)
+              : supabase
+                  .from("lectures")
+                  .select("title, topic, summary, lesson, created_at")
+                  .eq("status", "ready")
+                  .order("created_at", { ascending: false })
+                  .limit(noteLimit),
+            supabase
+              .from("lectures")
+              .select("id, title, topic, summary, course_id, created_at, status")
+              .order("created_at", { ascending: true })
+              .limit(300),
+            supabase
+              .from("courses")
+              .select("id, code, title, lecturer")
+              .order("created_at", { ascending: true }),
+            supabase.rpc("my_access"),
+          ]);
         if (profile.error) return fail(500, "We could not load your profile.");
 
         const saved = await supabase
@@ -75,6 +92,44 @@ export const Route = createFileRoute("/api/chat")({
           content: m.content,
         }));
 
+        const access =
+          accessRes.data && typeof accessRes.data === "object"
+            ? (accessRes.data as Record<string, unknown>)
+            : null;
+        const upgradeDue = access?.["upgrade_tip_due"] === true;
+        const currentPlan =
+          typeof access?.["plan"] === "string" ? (access["plan"] as string) : "starter";
+        const planOrder = ["starter", "pro", "premium"];
+        const planNames: Record<string, string> = {
+          starter: "Starter",
+          pro: "Pro",
+          premium: "Premium",
+        };
+        const nextIndex = planOrder.indexOf(currentPlan) + 1;
+        const nextPlanId =
+          nextIndex > 0 && nextIndex < planOrder.length ? (planOrder[nextIndex] ?? null) : null;
+
+        const courseMap = new Map(
+          (allCourses.data ?? []).map((c) => [
+            c.id,
+            [c.code, c.title].filter(Boolean).join(" – ") || "Course",
+          ]),
+        );
+        const learningMemory = (allLectures.data ?? [])
+          .filter((l) => l.status === "ready" || l.status === "processing")
+          .map((l) => {
+            const courseLabel = l.course_id ? courseMap.get(l.course_id) : null;
+            const when = l.created_at ? new Date(l.created_at).toISOString().slice(0, 10) : "";
+            return {
+              title: l.title,
+              topic: l.topic ?? "",
+              course: courseLabel ?? "",
+              date: when,
+              summary: (l.summary ?? "").slice(0, 280),
+              status: l.status,
+            };
+          });
+
         let stream: Awaited<ReturnType<typeof streamResponse>>;
         try {
           stream = await streamResponse({
@@ -83,7 +138,20 @@ export const Route = createFileRoute("/api/chat")({
               profile: profile.data,
               mode,
               course: course.data,
-              notes: notes.data ?? [],
+              notes: (recentNotes.data ?? []).map((n) => ({
+                title: n.title,
+                summary: n.summary ?? "",
+                lesson: "lesson" in n ? ((n.lesson as string | null) ?? "") : "",
+                topic: "topic" in n ? ((n.topic as string | null) ?? "") : "",
+              })),
+              learningMemory,
+              marathon: !!marathon,
+              upgrade: {
+                due: upgradeDue,
+                current: currentPlan,
+                next: nextPlanId,
+                nextName: nextPlanId ? (planNames[nextPlanId] ?? nextPlanId) : null,
+              },
             }),
             input: [...past, { role: "user", content: message }],
           });

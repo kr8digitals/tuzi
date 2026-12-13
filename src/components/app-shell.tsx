@@ -1,9 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { BookOpen, Home, MessageCircle, Mic, Settings, ShieldCheck } from "lucide-react";
+import { BookOpen, Globe, Home, MessageCircle, Mic, Settings, ShieldCheck } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Mascot } from "@/components/mascot";
+import { canUse } from "@/lib/access";
 import { brand } from "@/lib/brand";
 import { accessQuery, profileQuery } from "@/lib/data";
 import { cn } from "@/lib/utils";
@@ -16,10 +17,15 @@ const NAV = [
   { to: "/settings", label: "Settings", icon: Settings },
 ] as const;
 
+const NETWORK_NAV = { to: "/network", label: "Network", icon: Globe } as const;
+
 // Signed-in frame: side rail on wide screens, bottom bar on phones.
 export function AppShell({ children, flush = false }: { children: ReactNode; flush?: boolean }) {
   const { data: profile } = useSuspenseQuery(profileQuery);
   const { data: access } = useQuery(accessQuery);
+  const showNetwork = Boolean(access && (access.is_admin || canUse(access, "mother_agent")));
+  const navItems = showNetwork ? [...NAV.slice(0, 4), NETWORK_NAV, NAV[4]] : [...NAV];
+  const mobileCols = navItems.length === 6 ? "grid-cols-6" : "grid-cols-5";
   return (
     <div className="min-h-dvh bg-background md:pl-60">
       <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r-2 border-border bg-sidebar p-4 md:flex">
@@ -28,12 +34,14 @@ export function AppShell({ children, flush = false }: { children: ReactNode; flu
           <span className="font-display text-2xl font-extrabold">{brand.name}</span>
         </Link>
         <nav className="flex flex-col gap-1" aria-label="Main">
-          {NAV.map(({ to, label, icon: Icon }) => (
+          {navItems.map(({ to, label, icon: Icon }) => (
             <Link
               key={to}
               to={to}
               className="flex items-center gap-3 rounded-2xl border-2 border-transparent px-3 py-2.5 font-bold text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-              activeProps={{ className: "border-primary/30 bg-secondary text-secondary-foreground" }}
+              activeProps={{
+                className: "border-primary/30 bg-secondary text-secondary-foreground",
+              }}
             >
               <Icon className="size-5" />
               {label}
@@ -54,14 +62,19 @@ export function AppShell({ children, flush = false }: { children: ReactNode; flu
           <p className="text-muted-foreground">Your tutor · {profile.xp} XP</p>
         </div>
       </aside>
-      <main className={cn(flush ? "" : "mx-auto w-full max-w-4xl px-4 pt-6 pb-28 md:px-8 md:pb-12")}>
+      <main
+        className={cn(flush ? "" : "mx-auto w-full max-w-4xl px-4 pt-6 pb-28 md:px-8 md:pb-12")}
+      >
         {children}
       </main>
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t-2 border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
+        className={cn(
+          "fixed inset-x-0 bottom-0 z-40 grid border-t-2 border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden",
+          mobileCols,
+        )}
       >
-        {NAV.map(({ to, label, icon: Icon }) => (
+        {navItems.map(({ to, label, icon: Icon }) => (
           <Link
             key={to}
             to={to}
