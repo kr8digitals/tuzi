@@ -86,7 +86,9 @@ function Landing() {
               href="#pricing"
               className="mb-4 inline-flex rounded-full bg-sun px-3 py-1 text-sm font-bold text-sun-foreground"
             >
-              {offer && first ? `Launch offer: ${planPrice(first).percent}% off every plan` : "For university students"}
+              {offer && first
+                ? `Launch offer: ${planPrice(first).percent}% off every plan`
+                : "For university students"}
             </a>
             <h1 className="text-5xl leading-[1.02] font-extrabold md:text-7xl">
               Your personal AI tutor, from lecture to exam.
@@ -101,7 +103,12 @@ function Landing() {
                   Create my tutor
                 </Link>
               </Button>
-              <Button asChild variant="outline" size="xl" className="rounded-2xl border-2 font-bold">
+              <Button
+                asChild
+                variant="outline"
+                size="xl"
+                className="rounded-2xl border-2 font-bold"
+              >
                 <a href="#how">See how it works</a>
               </Button>
             </div>
@@ -196,7 +203,15 @@ function Landing() {
       </main>
 
       <footer className="border-t-2 border-border py-8 text-center text-sm text-muted-foreground">
-        {brand.name} is a study aid. It supports your learning and does not guarantee grades.
+        <p>{brand.name} is a study aid. It supports your learning and does not guarantee grades.</p>
+        <div className="mt-3 flex justify-center gap-4 font-bold">
+          <Link to="/terms" className="hover:text-primary">
+            Terms
+          </Link>
+          <Link to="/privacy" className="hover:text-primary">
+            Privacy
+          </Link>
+        </div>
       </footer>
     </div>
   );

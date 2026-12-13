@@ -1,19 +1,28 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Check } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { OfferCountdown, PlanCards, TesterSeats } from "@/components/launch-offer";
 import { Mascot } from "@/components/mascot";
 import { RouteError, RouteNotFound } from "@/components/route-states";
 import { Button } from "@/components/ui/button";
-import { accessKind } from "@/lib/access";
-import { benefits, brand } from "@/lib/brand";
+import { supabase } from "@/integrations/supabase/client";
+import { accessKind, planPrice, type Plan } from "@/lib/access";
+import { benefits, brand, formatNaira } from "@/lib/brand";
 import { accessQuery, pricingQuery, profileQuery } from "@/lib/data";
+import { verifyPaystackPayment } from "@/lib/payments.functions";
+import { getPaystackPublicKey, openPaystackCheckout } from "@/lib/paystack";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/activate")({
-  head: () => ({ meta: [{ title: `Activate your tutor — ${brand.name}` }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [
+      { title: `Activate your tutor — ${brand.name}` },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
   loader: async ({ context: { queryClient } }) => {
     await Promise.all([
       queryClient.ensureQueryData(profileQuery),
@@ -32,16 +41,102 @@ function Activate() {
   const { data: access } = useSuspenseQuery(accessQuery);
   const { data: pricing } = useSuspenseQuery(pricingQuery);
   const [checking, setChecking] = useState(false);
+  const [payingPlan, setPayingPlan] = useState<string | null>(null);
+  const [pendingReference, setPendingReference] = useState<string | null>(null);
   const kind = accessKind(access);
   const agent = profile.agent_name || "Your tutor";
   const student = profile.preferred_name;
 
+  const defaultPlanId = useMemo(() => {
+    const chosen = profile.chosen_plan && pricing.plans.find((p) => p.id === profile.chosen_plan);
+    if (chosen) return chosen.id;
+    const popular = pricing.plans.find((p) => p.badge);
+    return popular?.id ?? pricing.plans[0]?.id ?? "";
+  }, [pricing.plans, profile.chosen_plan]);
+  const [selectedPlanId, setSelectedPlanId] = useState(defaultPlanId);
+  const selectedPlan =
+    pricing.plans.find((p) => p.id === selectedPlanId) ?? pricing.plans[0] ?? null;
+
   async function recheck() {
     setChecking(true);
-    await queryClient.invalidateQueries({ queryKey: accessQuery.queryKey });
-    const fresh = await queryClient.fetchQuery(accessQuery);
-    setChecking(false);
-    if (accessKind(fresh) === "none") toast("Not activated yet. We'll switch you on as soon as it's confirmed.");
+    try {
+      await queryClient.invalidateQueries({ queryKey: accessQuery.queryKey });
+      const fresh = await queryClient.fetchQuery(accessQuery);
+      if (accessKind(fresh) === "none")
+        toast("Not activated yet. We'll switch you on as soon as it's confirmed.");
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  async function verify(reference: string) {
+    const result = await verifyPaystackPayment({ data: { reference } });
+    if (result.ok) {
+      await queryClient.invalidateQueries({ queryKey: accessQuery.queryKey });
+      await queryClient.invalidateQueries({ queryKey: pricingQuery.queryKey });
+      setPendingReference(null);
+      toast.success("Payment confirmed. Your tutor is active.");
+      return true;
+    }
+    if (result.status === "pending") {
+      toast(
+        "Your payment is still being confirmed. If you completed it, tap 'I've been activated' in a moment.",
+      );
+    } else if (result.error) {
+      toast.error(result.error);
+    }
+    return false;
+  }
+
+  async function pay(plan: Plan) {
+    if (payingPlan) return;
+    const publicKey = getPaystackPublicKey();
+    if (!publicKey) {
+      toast.error("Online payment is not available right now. Please try again shortly.");
+      return;
+    }
+    setPayingPlan(plan.id);
+    try {
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      const email = userData.user?.email;
+      if (userError || !email) {
+        toast.error("We could not confirm your account email. Please sign in again.");
+        return;
+      }
+
+      const { data: payment, error } = await supabase.rpc("begin_payment", { _plan: plan.id });
+      if (error || !payment) {
+        console.error("begin_payment failed", error);
+        toast.error("We couldn't start the payment. Please try again.");
+        return;
+      }
+
+      const reference = payment.reference;
+      setPendingReference(reference);
+      const amountKobo = Math.round(payment.amount * 100);
+      const result = await openPaystackCheckout({
+        key: publicKey,
+        email,
+        amountKobo,
+        reference,
+        currency: payment.currency || "NGN",
+        metadata: { plan: plan.id, plan_name: plan.name },
+      });
+
+      if (result.status === "cancelled") {
+        toast("Payment not completed. You can try again when you're ready.");
+        return;
+      }
+
+      await verify(result.reference);
+    } catch (err) {
+      console.error("payment flow failed", err);
+      toast.error(
+        err instanceof Error ? err.message : "We couldn't start the payment. Please try again.",
+      );
+    } finally {
+      setPayingPlan(null);
+    }
   }
 
   const next = profile.onboarded ? (
@@ -67,7 +162,8 @@ function Activate() {
                   : "Activate now and your tutor is ready to teach the moment you create it."}
               </p>
               <p className="text-muted-foreground">
-                One payment unlocks every feature — no limits on lectures, lessons, quizzes or chats.
+                One payment unlocks every feature — no limits on lectures, lessons, quizzes or
+                chats.
               </p>
             </>
           ) : (
@@ -93,28 +189,92 @@ function Activate() {
 
       {kind === "none" ? (
         <div className="card-pop mt-6 space-y-5 p-6 text-center sm:p-8">
-          <h1 className="text-3xl font-extrabold">Activate {profile.onboarded ? agent : "your tutor"}</h1>
+          <h1 className="text-3xl font-extrabold">
+            Activate {profile.onboarded ? agent : "your tutor"}
+          </h1>
           {pricing.campaign.active && pricing.campaign.ends_at ? (
             <OfferCountdown endsAt={pricing.campaign.ends_at} offset={pricing.offset} />
           ) : null}
-          <PlanCards pricing={pricing} />
+          <PlanCards
+            pricing={pricing}
+            action={(plan) => (
+              <Button
+                type="button"
+                variant={selectedPlanId === plan.id ? "chunky" : "outline"}
+                className={cn(
+                  "w-full rounded-2xl font-bold",
+                  selectedPlanId !== plan.id && "border-2",
+                )}
+                onClick={() => setSelectedPlanId(plan.id)}
+              >
+                {selectedPlanId === plan.id ? "Selected" : "Choose this plan"}
+              </Button>
+            )}
+          />
+
           <div className="rounded-3xl bg-secondary p-4 text-left text-secondary-foreground">
-            <p className="font-bold">Online payment opens here shortly.</p>
+            <p className="font-bold">
+              {selectedPlan
+                ? `${selectedPlan.name} plan · ${formatNaira(planPrice(selectedPlan).amount)}${
+                    planPrice(selectedPlan).launch ? " launch price" : " / month"
+                  }`
+                : "Choose a plan to continue"}
+            </p>
             <p className="text-sm">
-              Your account{profile.onboarded ? ` and ${agent}` : ""} are saved. Once your payment is confirmed, your
-              plan switches on.
+              {selectedPlan
+                ? `Pay securely with Paystack. Your plan switches on as soon as payment is confirmed.`
+                : "Select a plan above, then pay securely with Paystack."}
             </p>
           </div>
+
           <div className="flex flex-wrap justify-center gap-3">
-            <Button variant="chunky" size="xl" onClick={recheck} disabled={checking}>
+            <Button
+              variant="chunky"
+              size="xl"
+              onClick={() => selectedPlan && void pay(selectedPlan)}
+              disabled={!selectedPlan || payingPlan !== null}
+            >
+              {payingPlan
+                ? "Opening payment…"
+                : selectedPlan
+                  ? `Pay ${formatNaira(planPrice(selectedPlan).amount)}`
+                  : "Choose a plan"}
+            </Button>
+            <Button
+              variant="outline"
+              size="xl"
+              className="rounded-2xl border-2 font-bold"
+              onClick={() => void recheck()}
+              disabled={checking || payingPlan !== null}
+            >
               {checking ? "Checking…" : "I've been activated"}
             </Button>
+          </div>
+
+          {pendingReference ? (
+            <p className="text-sm text-muted-foreground">
+              Payment reference: <span className="font-mono">{pendingReference}</span>. If you
+              already paid, use “I've been activated”.
+            </p>
+          ) : null}
+
+          <div className="flex flex-wrap justify-center gap-3">
             {!profile.onboarded ? (
-              <Button asChild variant="outline" size="xl" className="rounded-2xl border-2 font-bold">
+              <Button
+                asChild
+                variant="outline"
+                size="xl"
+                className="rounded-2xl border-2 font-bold"
+              >
                 <Link to="/onboarding">Create my tutor first</Link>
               </Button>
             ) : (
-              <Button asChild variant="outline" size="xl" className="rounded-2xl border-2 font-bold">
+              <Button
+                asChild
+                variant="outline"
+                size="xl"
+                className="rounded-2xl border-2 font-bold"
+              >
                 <Link to="/settings">Settings</Link>
               </Button>
             )}

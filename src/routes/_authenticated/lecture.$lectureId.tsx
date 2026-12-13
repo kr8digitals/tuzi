@@ -25,7 +25,9 @@ import {
 import { formatDuration, normalizeMath } from "@/lib/study";
 
 export const Route = createFileRoute("/_authenticated/lecture/$lectureId")({
-  head: () => ({ meta: [{ title: `Lecture — ${brand.name}` }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: `Lecture — ${brand.name}` }, { name: "robots", content: "noindex" }],
+  }),
   loader: async ({ context: { queryClient }, params }) => {
     if (!UUID_RE.test(params.lectureId)) throw notFound();
     await requireActive(queryClient);
@@ -76,6 +78,18 @@ function LecturePage() {
     onError: () => toast.error("The lecture could not be deleted."),
   });
 
+  const toggleShare = useMutation({
+    mutationFn: async (shared: boolean) => {
+      const { error } = await supabase.from("lectures").update({ shared }).eq("id", lectureId);
+      if (error) throw error;
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: lectureQuery(lectureId).queryKey });
+      toast.success("Sharing updated");
+    },
+    onError: () => toast.error("Could not update sharing."),
+  });
+
   return (
     <AppShell>
       <Link to="/library" className="inline-flex items-center gap-1 text-sm font-bold text-primary">
@@ -89,7 +103,9 @@ function LecturePage() {
           <h1 className="text-3xl font-extrabold">{lecture.title}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {new Date(lecture.created_at).toLocaleDateString(undefined, { dateStyle: "medium" })}
-            {lecture.duration_seconds > 0 ? ` · ${formatDuration(lecture.duration_seconds)} recorded` : ""}
+            {lecture.duration_seconds > 0
+              ? ` · ${formatDuration(lecture.duration_seconds)} recorded`
+              : ""}
             {lecture.topic ? ` · ${lecture.topic}` : ""}
           </p>
         </div>
@@ -108,12 +124,19 @@ function LecturePage() {
 
       {lecture.status !== "ready" ? (
         <div className="card-pop mt-6 flex flex-col items-center gap-3 p-8 text-center">
-          <Mascot color={profile.agent_avatar} mood={rebuild.isPending ? "thinking" : "oops"} className="size-20" />
+          <Mascot
+            color={profile.agent_avatar}
+            mood={rebuild.isPending ? "thinking" : "oops"}
+            className="size-20"
+          />
           <h2 className="text-xl font-bold">
             {rebuild.isPending ? `${agent} is writing your lesson…` : "This lesson isn't ready yet"}
           </h2>
           <p className="max-w-sm text-muted-foreground">
-            Your lecture text is saved. {rebuild.isPending ? "This usually takes under a minute." : "Try making the lesson again."}
+            Your lecture text is saved.{" "}
+            {rebuild.isPending
+              ? "This usually takes under a minute."
+              : "Try making the lesson again."}
           </p>
           <Button variant="chunky" onClick={() => rebuild.mutate()} disabled={rebuild.isPending}>
             Make my lesson
@@ -131,6 +154,14 @@ function LecturePage() {
             ) : null}
             <Button asChild variant="outline" className="rounded-2xl border-2 font-bold">
               <Link to="/tutor">Ask {agent} about it</Link>
+            </Button>
+            <Button
+              variant="outline"
+              className="rounded-2xl border-2 font-bold"
+              onClick={() => toggleShare.mutate(!lecture.shared)}
+              disabled={toggleShare.isPending}
+            >
+              {lecture.shared ? "Shared to network" : "Share to network"}
             </Button>
           </div>
           <Tabs defaultValue="lesson" className="mt-6">
@@ -153,7 +184,9 @@ function LecturePage() {
             </TabsContent>
             <TabsContent value="taught" className="card-pop mt-4 p-5 md:p-7">
               <p className="mb-3 text-sm text-muted-foreground">
-                {lecture.source === "notes" ? "Your notes, as you added them." : "The class as it was recorded."}
+                {lecture.source === "notes"
+                  ? "Your notes, as you added them."
+                  : "The class as it was recorded."}
               </p>
               <p className="leading-relaxed whitespace-pre-wrap">{lecture.transcript}</p>
             </TabsContent>
