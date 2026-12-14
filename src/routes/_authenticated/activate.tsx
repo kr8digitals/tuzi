@@ -12,8 +12,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { accessKind, planPrice, type Plan } from "@/lib/access";
 import { benefits, brand, formatNaira } from "@/lib/brand";
 import { accessQuery, pricingQuery, profileQuery } from "@/lib/data";
-import { verifyPaystackPayment } from "@/lib/payments.functions";
-import { getPaystackPublicKey, openPaystackCheckout } from "@/lib/paystack";
+import { startPaystackPayment, verifyPaystackPayment } from "@/lib/payments.functions";
+import { openPaystackCheckout } from "@/lib/paystack";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/activate")({
@@ -70,7 +70,7 @@ function Activate() {
   }
 
   async function verify(reference: string) {
-    const result = await verifyPaystackPayment({ data: { reference } });
+    const result = await verifyPayment({ data: { reference } });
     if (result.ok) {
       await queryClient.invalidateQueries({ queryKey: accessQuery.queryKey });
       await queryClient.invalidateQueries({ queryKey: pricingQuery.queryKey });
@@ -90,44 +90,25 @@ function Activate() {
 
   async function pay(plan: Plan) {
     if (payingPlan) return;
-    const publicKey = getPaystackPublicKey();
-    if (!publicKey) {
-      toast.error("Online payment is not available right now. Please try again shortly.");
-      return;
-    }
     setPayingPlan(plan.id);
     try {
-      const { data: userData, error: userError } = await supabase.auth.getUser();
-      const email = userData.user?.email;
-      if (userError || !email) {
-        toast.error("We could not confirm your account email. Please sign in again.");
+      const started = await startPayment({ data: { plan: plan.id } });
+      if (!started.ok) {
+        toast.error(started.error);
         return;
       }
-
-      const { data: payment, error } = await supabase.rpc("begin_payment", { _plan: plan.id });
-      if (error || !payment) {
-        console.error("begin_payment failed", error);
-        toast.error("We couldn't start the payment. Please try again.");
-        return;
-      }
-
-      const reference = payment.reference;
-      setPendingReference(reference);
-      const amountKobo = Math.round(payment.amount * 100);
+      setPendingReference(started.reference);
       const result = await openPaystackCheckout({
-        key: publicKey,
-        email,
-        amountKobo,
-        reference,
-        currency: payment.currency || "NGN",
-        metadata: { plan: plan.id, plan_name: plan.name },
+        accessCode: started.accessCode,
+        reference: started.reference,
       });
-
       if (result.status === "cancelled") {
-        toast("Payment not completed. You can try again when you're ready.");
+        // A bank transfer can land after the window is closed, so check once before giving up.
+        const check = await verifyPayment({ data: { reference: started.reference } });
+        if (check.ok) await verify(started.reference);
+        else toast("Payment not completed. You can try again when you're ready.");
         return;
       }
-
       await verify(result.reference);
     } catch (err) {
       console.error("payment flow failed", err);

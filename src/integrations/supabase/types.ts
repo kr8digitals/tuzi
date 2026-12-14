@@ -160,9 +160,11 @@ export type Database = {
           course_id: string | null
           created_at: string
           duration_seconds: number
+          hidden_at: string | null
           id: string
           lesson: string
           shared: boolean
+          shared_at: string | null
           source: string
           status: string
           summary: string
@@ -176,9 +178,11 @@ export type Database = {
           course_id?: string | null
           created_at?: string
           duration_seconds?: number
+          hidden_at?: string | null
           id?: string
           lesson?: string
           shared?: boolean
+          shared_at?: string | null
           source?: string
           status?: string
           summary?: string
@@ -191,9 +195,11 @@ export type Database = {
           course_id?: string | null
           created_at?: string
           duration_seconds?: number
+          hidden_at?: string | null
           id?: string
           lesson?: string
           shared?: boolean
+          shared_at?: string | null
           source?: string
           status?: string
           summary?: string
@@ -208,6 +214,46 @@ export type Database = {
             columns: ["course_id"]
             isOneToOne: false
             referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lesson_flags: {
+        Row: {
+          created_at: string
+          id: string
+          lecture_id: string
+          reason: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          lecture_id: string
+          reason?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          lecture_id?: string
+          reason?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lesson_flags_lecture_id_fkey"
+            columns: ["lecture_id"]
+            isOneToOne: false
+            referencedRelation: "lectures"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lesson_flags_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -399,6 +445,7 @@ export type Database = {
           agent_avatar: string
           agent_name: string
           agent_tone: string
+          agent_voice: string
           chosen_plan: string | null
           created_at: string
           department: string
@@ -424,6 +471,7 @@ export type Database = {
           agent_avatar?: string
           agent_name?: string
           agent_tone?: string
+          agent_voice?: string
           chosen_plan?: string | null
           created_at?: string
           department?: string
@@ -448,6 +496,7 @@ export type Database = {
           agent_avatar?: string
           agent_name?: string
           agent_tone?: string
+          agent_voice?: string
           chosen_plan?: string | null
           created_at?: string
           department?: string
@@ -693,6 +742,10 @@ export type Database = {
         Args: { _action: string; _plan?: string; _user_id: string }
         Returns: undefined
       }
+      admin_moderate_lesson: {
+        Args: { _action: string; _lecture_id: string }
+        Returns: undefined
+      }
       admin_network: { Args: Record<PropertyKey, never>; Returns: Json }
       admin_overview: { Args: Record<PropertyKey, never>; Returns: Json }
       admin_save_settings: {
@@ -703,6 +756,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      admin_shared_lessons: { Args: Record<PropertyKey, never>; Returns: Json }
       admin_students: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -769,9 +823,14 @@ export type Database = {
         }
       }
       campaign_active: { Args: Record<PropertyKey, never>; Returns: boolean }
+      can_use_network: { Args: Record<PropertyKey, never>; Returns: boolean }
       complete_payment: {
         Args: { _paystack_id: string; _reference: string }
         Returns: boolean
+      }
+      flag_shared_lesson: {
+        Args: { _lecture_id: string; _reason: string }
+        Returns: undefined
       }
       has_feature: { Args: { _key: string }; Returns: boolean }
       has_role: {
@@ -786,6 +845,9 @@ export type Database = {
         Args: { _action: string; _details: Json }
         Returns: undefined
       }
+      mother_agent_lesson: { Args: { _lecture_id: string }; Returns: Json }
+      mother_agent_lessons: { Args: { _search?: string }; Returns: Json }
+      mother_agent_network: { Args: Record<PropertyKey, never>; Returns: Json }
       my_access: { Args: Record<PropertyKey, never>; Returns: Json }
       my_plan: { Args: Record<PropertyKey, never>; Returns: string }
       price_quote: { Args: { _plan: string }; Returns: Json }
