@@ -30,3 +30,18 @@ Earlier open items:
 - Admin area: cost reports and moderation (roles, student list, access and launch settings are built).
 - Installable app and offline recording that syncs later.
 - Terms of Service and Privacy Policy pages; account deletion and data export.
+
+## 14 Dec handoff from the GitHub build (credits ran out mid-way)
+
+Done in code and database, not yet tried in the running app:
+- Payments go through the connected Paystack account: `startPaystackPayment` opens the transaction on the server, the popup resumes it, `confirmPayment` in `src/lib/paystack.server.ts` is the single check, and `/api/public/paystack-webhook` calls it.
+- Database: `profiles.agent_voice`; shared-lesson functions `mother_agent_network`, `mother_agent_lessons`, `mother_agent_lesson`, `flag_shared_lesson`, `admin_shared_lessons`, `admin_moderate_lesson`; 12-month expiry and admin hiding of shared lectures; voice benefits (7 / 12 / 20) in the plan feature list.
+
+Still to do, in order:
+- Register the Paystack webhook address (dev and published) with Paystack, then make a test payment end to end.
+- "I've been activated" should re-check the student's latest pending payment after a page reload.
+- Save the chosen voice to `profiles.agent_voice` (Settings still saves on the device only), voice preview button, and refuse voices outside the student's plan in `/api/speak`.
+- `src/lib/data.ts` still calls the shared-lesson functions untyped with "not installed" fallbacks; the Network pages and nav gate on `mother_agent` only while the database also allows `shared_catchup`.
+- Screens for reporting a shared lesson, admin moderation of shared lessons, and admin "set plan" (use `admin_manage_access` with `set_plan`).
+- Tests for `transactionSettles` (`src/lib/payments.ts`) and the voice counts per plan.
+- Not started from the handoff: WhatsApp and email lifecycle messages, uploads and storage meter, new question formats with marked written answers, background question generation, durable learning memory, lesson audio player and download, installable/offline app, deleted-data archive, weekly study plan.

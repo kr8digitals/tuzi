@@ -1,4 +1,5 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -8,7 +9,6 @@ import { OfferCountdown, PlanCards, TesterSeats } from "@/components/launch-offe
 import { Mascot } from "@/components/mascot";
 import { RouteError, RouteNotFound } from "@/components/route-states";
 import { Button } from "@/components/ui/button";
-import { supabase } from "@/integrations/supabase/client";
 import { accessKind, planPrice, type Plan } from "@/lib/access";
 import { benefits, brand, formatNaira } from "@/lib/brand";
 import { accessQuery, pricingQuery, profileQuery } from "@/lib/data";
@@ -37,6 +37,8 @@ export const Route = createFileRoute("/_authenticated/activate")({
 
 function Activate() {
   const queryClient = useQueryClient();
+  const startPayment = useServerFn(startPaystackPayment);
+  const verifyPayment = useServerFn(verifyPaystackPayment);
   const { data: profile } = useSuspenseQuery(profileQuery);
   const { data: access } = useSuspenseQuery(accessQuery);
   const { data: pricing } = useSuspenseQuery(pricingQuery);
