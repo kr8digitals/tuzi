@@ -43,6 +43,13 @@
       "when": 1797224889843,
       "tag": "0005_voice_and_shared_lessons",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797293920553,
+      "tag": "0006_study_plans_and_network_gate",
+      "breakpoints": true
     }
   ]
 }

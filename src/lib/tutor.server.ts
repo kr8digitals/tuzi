@@ -59,6 +59,7 @@ export function buildTutorInstructions(input: {
     summary: string;
     status: string;
   }[];
+  weakTopics?: { title: string; percent: number }[];
   marathon?: boolean;
   upgrade?: { due: boolean; current: string; next: string | null; nextName: string | null };
 }): string {
@@ -120,6 +121,14 @@ export function buildTutorInstructions(input: {
     lines.push(
       "Learning memory (every lecture this student has recorded/learned, oldest to newest). Never forget these. Use them to remember past learning, connect old topics to new ones, flash back to earlier years/levels, and pick the right material for this moment:",
       `<learning_memory>\n${memory}\n</learning_memory>`,
+    );
+  }
+
+  if (input.weakTopics && input.weakTopics.length > 0) {
+    lines.push(
+      `Weak topics (the student's latest quiz on each scored under 70%): ${input.weakTopics
+        .map((w) => `${w.title} (${w.percent}%)`)
+        .join("; ")}. Keep coming back to these: when one is relevant, re-teach it a different way and ask a check question. Mention a weak topic kindly, never as a failure.`,
     );
   }
 

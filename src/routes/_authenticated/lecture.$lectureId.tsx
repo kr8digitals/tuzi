@@ -24,7 +24,6 @@ import {
   requireActive,
 } from "@/lib/data";
 import { formatDuration, normalizeMath } from "@/lib/study";
-import { getSelectedVoiceId } from "@/lib/voice-settings";
 
 export const Route = createFileRoute("/_authenticated/lecture/$lectureId")({
   head: () => ({
@@ -97,7 +96,7 @@ function LecturePage() {
           "content-type": "application/json",
           authorization: `Bearer ${data.session?.access_token ?? ""}`,
         },
-        body: JSON.stringify({ text: text.slice(0, 6000), voiceId: getSelectedVoiceId(profile.id) }),
+        body: JSON.stringify({ text: text.slice(0, 6000), voiceId: (profile as { agent_voice?: string | null }).agent_voice ?? undefined }),
       });
       if (!res.ok) throw new Error("audio failed");
       const blob = await res.blob();

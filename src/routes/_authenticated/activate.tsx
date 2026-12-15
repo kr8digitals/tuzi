@@ -11,7 +11,12 @@ import { RouteError, RouteNotFound } from "@/components/route-states";
 import { Button } from "@/components/ui/button";
 import { accessKind, planPrice, type Plan } from "@/lib/access";
 import { benefits, brand, formatNaira } from "@/lib/brand";
-import { accessQuery, pricingQuery, profileQuery } from "@/lib/data";
+import {
+  accessQuery,
+  latestPendingPaymentReference,
+  pricingQuery,
+  profileQuery,
+} from "@/lib/data";
 import { startPaystackPayment, verifyPaystackPayment } from "@/lib/payments.functions";
 import { openPaystackCheckout } from "@/lib/paystack";
 import { cn } from "@/lib/utils";
@@ -62,6 +67,12 @@ function Activate() {
   async function recheck() {
     setChecking(true);
     try {
+      // After a reload the page no longer remembers the payment, so look up the newest unconfirmed one.
+      const reference = pendingReference ?? (await latestPendingPaymentReference());
+      if (reference) {
+        const result = await verifyPayment({ data: { reference } }).catch(() => null);
+        if (result?.ok) toast.success("Payment confirmed. Your tutor is active.");
+      }
       await queryClient.invalidateQueries({ queryKey: accessQuery.queryKey });
       const fresh = await queryClient.fetchQuery(accessQuery);
       if (accessKind(fresh) === "none")

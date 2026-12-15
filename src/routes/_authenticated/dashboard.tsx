@@ -15,7 +15,7 @@ import {
   quizzesQuery,
   requireActive,
 } from "@/lib/data";
-import { computeStreak } from "@/lib/study";
+import { computeStreak, weakTopics } from "@/lib/study";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -57,24 +57,7 @@ function Dashboard() {
   const attempted = new Set(attempts.map((a) => a.quiz_id));
   const pendingQuiz = quizzes.find((q) => !attempted.has(q.id));
   const agent = profile.agent_name || brand.defaultAgentName;
-  const weakByQuiz = new Map<
-    string,
-    { id: string; title: string; pct: number; quizId: string; lectureId: string | null }
-  >();
-  for (const a of attempts) {
-    if (weakByQuiz.has(a.quiz_id)) continue;
-    const pct = a.total > 0 ? Math.round((a.score / a.total) * 100) : 0;
-    if (pct >= 70) continue;
-    const quiz = quizzes.find((q) => q.id === a.quiz_id);
-    weakByQuiz.set(a.quiz_id, {
-      id: a.id,
-      title: quiz?.title ?? "Quiz",
-      pct,
-      quizId: a.quiz_id,
-      lectureId: quiz?.lecture_id ?? null,
-    });
-  }
-  const weak = [...weakByQuiz.values()].slice(0, 3);
+  const weak = weakTopics(attempts, quizzes).slice(0, 3);
 
   return (
     <AppShell>
@@ -155,13 +138,13 @@ function Dashboard() {
           <div className="mt-3 grid gap-3">
             {weak.map((item) => (
               <div
-                key={item.id}
+                key={item.quizId}
                 className="card-pop flex flex-wrap items-center justify-between gap-3 p-4"
               >
                 <div className="min-w-0">
                   <p className="font-bold">{item.title}</p>
                   <p className="text-sm text-muted-foreground">
-                    Last score: {item.pct}% — worth another look.
+                    Last score: {item.percent}% — worth another look.
                   </p>
                 </div>
                 <div className="flex gap-2">

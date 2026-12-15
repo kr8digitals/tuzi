@@ -4,20 +4,9 @@ import { notFound, redirect } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { hasAccess, parseAccess, parsePricing, parseQuote } from "@/lib/access";
 import { parseAudit, parseCatalog, parseOverview } from "@/lib/admin";
-import { parseSharedLesson, parseSharedLessons } from "@/lib/mother-agent";
+import { parseModeratedLessons, parseSharedLesson, parseSharedLessons } from "@/lib/mother-agent";
 import { parseNetworkRows } from "@/lib/network";
 import { parseQuestions } from "@/lib/study";
-
-async function rpcUntyped(name: string, args?: Record<string, unknown>) {
-  return (
-    supabase as unknown as {
-      rpc: (
-        n: string,
-        a?: Record<string, unknown>,
-      ) => Promise<{ data: unknown; error: { message?: string; code?: string } | null }>;
-    }
-  ).rpc(name, args);
-}
 
 // Browser-side reads of the signed-in student's own rows (row-level security scopes them).
 
@@ -111,7 +100,7 @@ export const attemptsQuery = queryOptions({
   queryFn: async () => {
     const { data, error } = await supabase
       .from("quiz_attempts")
-      .select("id, quiz_id, score, total, created_at")
+      .select("id, quiz_id, score, total, answers, created_at")
       .order("created_at", { ascending: false });
     if (error) throw error;
     return data;
@@ -232,17 +221,9 @@ export const motherAgentNetworkQuery = queryOptions({
   queryKey: ["mother-agent", "network"],
   staleTime: 60_000,
   queryFn: async () => {
-    const res = await rpcUntyped("mother_agent_network");
-    if (!res.error) return parseNetworkRows(res.data);
-    // Admin fallback while the student-safe RPC is not yet installed in this environment.
-    const admin = await supabase.rpc("admin_network");
-    if (!admin.error) return parseNetworkRows(admin.data);
-    if (
-      res.error?.code === "PGRST202" ||
-      (res.error?.message || "").toLowerCase().includes("could not find the function")
-    )
-      return [];
-    throw new Error(res.error?.message || "The network could not be loaded.");
+    const { data, error } = await supabase.rpc("mother_agent_network");
+    if (error) throw new Error("The network could not be loaded.");
+    return parseNetworkRows(data);
   },
 });
 
@@ -251,14 +232,9 @@ export const motherAgentLessonsQuery = (search: string) =>
     queryKey: ["mother-agent", "lessons", search],
     staleTime: 30_000,
     queryFn: async () => {
-      const res = await rpcUntyped("mother_agent_lessons", { _search: search });
-      if (!res.error) return parseSharedLessons(res.data);
-      if (
-        res.error?.code === "PGRST202" ||
-        (res.error?.message || "").toLowerCase().includes("could not find the function")
-      )
-        return null;
-      throw new Error(res.error?.message || "Shared lessons could not be loaded.");
+      const { data, error } = await supabase.rpc("mother_agent_lessons", { _search: search });
+      if (error) throw new Error("Shared lessons could not be loaded.");
+      return parseSharedLessons(data);
     },
   });
 
@@ -266,19 +242,48 @@ export const motherAgentLessonQuery = (lectureId: string) =>
   queryOptions({
     queryKey: ["mother-agent", "lesson", lectureId],
     queryFn: async () => {
-      const res = await rpcUntyped("mother_agent_lesson", { _lecture_id: lectureId });
-      if (res.error) {
-        if (
-          res.error?.code === "PGRST202" ||
-          (res.error?.message || "").toLowerCase().includes("could not find the function")
-        )
-          return null;
-        throw new Error(res.error?.message || "This lesson could not be loaded.");
-      }
-      const parsed = parseSharedLesson(res.data);
-      if (!parsed) return null;
-      return parsed;
+      const { data, error } = await supabase.rpc("mother_agent_lesson", { _lecture_id: lectureId });
+      if (error) throw new Error("This lesson could not be loaded.");
+      return parseSharedLesson(data);
     },
   });
+
+export const adminSharedLessonsQuery = queryOptions({
+  queryKey: ["admin", "shared-lessons"],
+  queryFn: async () => {
+    const { data, error } = await supabase.rpc("admin_shared_lessons");
+    if (error) throw error;
+    return parseModeratedLessons(data);
+  },
+});
+
+// The student's saved study plan for one week (week_start is that week's Monday).
+export const studyPlanQuery = (week: string) =>
+  queryOptions({
+    queryKey: ["study-plan", week],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("study_plans")
+        .select("plan, created_at")
+        .eq("week_start", week)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
+
+// The student's newest payment that Paystack has not confirmed yet, if any.
+export async function latestPendingPaymentReference(): Promise<string | null> {
+  const { data, error } = await supabase
+    .from("payments")
+    .select("reference")
+    .eq("status", "pending")
+    .not("access_code", "is", null)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) return null;
+  return data?.reference ?? null;
+}
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;

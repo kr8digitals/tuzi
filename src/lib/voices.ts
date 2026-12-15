@@ -216,6 +216,13 @@ export function voiceById(id: string | null | undefined): VoiceOption {
   return VOICE_CATALOG.find((v) => v.id === id) ?? VOICE_CATALOG[0]!;
 }
 
+// The voice a plan may actually use: a voice outside the plan falls back to the default.
+export function voiceForPlan(id: string | null | undefined, plan: string | null | undefined): VoiceOption {
+  const planId: PlanId = plan === "pro" || plan === "premium" ? plan : "starter";
+  const voice = voiceById(id);
+  return voice.plans.includes(planId) ? voice : VOICE_CATALOG[0]!;
+}
+
 export function voiceCounts(plan: PlanId) {
   const voices = voicesForPlan(plan);
   const male = voices.filter((v) => v.gender === "male").length;

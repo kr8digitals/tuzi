@@ -14,7 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { generateMoreQuizQuestions } from "@/lib/ai.functions";
 import { brand } from "@/lib/brand";
 import { UUID_RE, profileQuery, quizQuery, requireActive } from "@/lib/data";
-import { gradeQuiz } from "@/lib/study";
+import { gradeQuiz, type SavedAnswer } from "@/lib/study";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/quiz/$quizId")({
@@ -53,9 +53,14 @@ function QuizPage() {
 
   const save = useMutation({
     mutationFn: async (result: ReturnType<typeof gradeQuiz>) => {
+      // Saved against the question's place in the whole quiz, so missed ones can be found later.
+      const saved: SavedAnswer[] = result.results.map((_, i) => ({
+        q: order[i] ?? i,
+        a: answers[i] ?? null,
+      }));
       const attempt = await supabase
         .from("quiz_attempts")
-        .insert({ quiz_id: quizId, answers, score: result.score, total: result.total });
+        .insert({ quiz_id: quizId, answers: saved, score: result.score, total: result.total });
       if (attempt.error) throw attempt.error;
       const points = await supabase
         .from("profiles")
@@ -100,6 +105,17 @@ function QuizPage() {
     const nextOrder = shuffle ? indices.sort(() => Math.random() - 0.5) : indices;
     setOrder(nextOrder);
     setSessionSize(Math.min(size, quiz.questions.length));
+    setIndex(0);
+    setAnswers([]);
+    setFinished(null);
+  }
+
+  // A fresh round of only the questions just answered wrongly.
+  function practiseMissed(result: ReturnType<typeof gradeQuiz>) {
+    const missed = result.results.flatMap((ok, i) => (ok ? [] : [order[i] ?? i]));
+    if (missed.length === 0) return;
+    setOrder(missed);
+    setSessionSize(missed.length);
     setIndex(0);
     setAnswers([]);
     setFinished(null);
@@ -187,7 +203,17 @@ function QuizPage() {
             +{finished.xp} points
           </p>
           <div className="mt-2 flex flex-wrap justify-center gap-3">
-            <Button variant="chunky" size="xl" onClick={restart}>
+            {finished.score < finished.total ? (
+              <Button variant="chunky" size="xl" onClick={() => practiseMissed(finished)}>
+                Practise the {finished.total - finished.score} I missed
+              </Button>
+            ) : null}
+            <Button
+              variant={finished.score < finished.total ? "outline" : "chunky"}
+              size="xl"
+              className={finished.score < finished.total ? "rounded-2xl border-2 font-bold" : ""}
+              onClick={restart}
+            >
               Try again
             </Button>
             {quiz.questions.length > (sessionSize ?? 0) ? (

@@ -58,3 +58,45 @@ describe("normalizeMath", () => {
     );
   });
 });
+
+import { missedQuestions, weakTopics, weekStart } from "@/lib/study";
+import { transactionSettles } from "@/lib/payments";
+import { voiceForPlan, voicesForPlan } from "@/lib/voices";
+
+describe("weak topics", () => {
+  const quizzes = [
+    { id: "a", lecture_id: null, title: "Cells" },
+    { id: "b", lecture_id: null, title: "Forces" },
+  ];
+  it("flags a quiz whose latest attempt is under 70% and clears it after a better one", () => {
+    const attempts = [
+      { quiz_id: "a", score: 5, total: 10, created_at: "2026-12-01T10:00:00Z" },
+      { quiz_id: "b", score: 3, total: 10, created_at: "2026-12-01T10:00:00Z" },
+      { quiz_id: "b", score: 7, total: 10, created_at: "2026-12-02T10:00:00Z" },
+    ];
+    expect(weakTopics(attempts, quizzes).map((w) => w.title)).toEqual(["Cells"]);
+  });
+  it("finds the questions answered wrongly", () => {
+    const q = (answer_index: number) => ({ question: "q", options: ["x", "y"], answer_index, explanation: "" });
+    expect(missedQuestions([q(0), q(1), q(0)], [{ q: 0, a: 0 }, { q: 2, a: 1 }, { q: 1, a: null }])).toEqual([1, 2]);
+  });
+  it("starts the week on Monday", () => {
+    expect(weekStart(new Date("2026-12-13T23:00:00Z"))).toBe("2026-12-07");
+  });
+});
+
+describe("payments and voices", () => {
+  it("settles only on success for the exact amount and currency", () => {
+    const payment = { amount: 3500, currency: "NGN" };
+    expect(transactionSettles(payment, { status: "success", amount: 350000, currency: "NGN" })).toBe(true);
+    expect(transactionSettles(payment, { status: "success", amount: 3500, currency: "NGN" })).toBe(false);
+    expect(transactionSettles(payment, { status: "abandoned", amount: 350000, currency: "NGN" })).toBe(false);
+  });
+  it("gives Starter 7 voices, Pro 12 and Premium 20, and refuses voices outside the plan", () => {
+    expect(voicesForPlan("starter")).toHaveLength(7);
+    expect(voicesForPlan("pro")).toHaveLength(12);
+    expect(voicesForPlan("premium")).toHaveLength(20);
+    expect(voiceForPlan("alnilam", "starter").id).toBe("tuzi-default");
+    expect(voiceForPlan("alnilam", "premium").id).toBe("alnilam");
+  });
+});

@@ -37,7 +37,7 @@ import { splitUpgradeTag } from "@/lib/access";
 import { brand } from "@/lib/brand";
 import { coursesQuery, messagesQuery, profileQuery, requireActive } from "@/lib/data";
 import { STUDY_MODES, normalizeMath, type StudyMode } from "@/lib/study";
-import { getAutoSpeak, getSelectedVoiceId, setAutoSpeak } from "@/lib/voice-settings";
+import { getAutoSpeak, setAutoSpeak } from "@/lib/voice-settings";
 
 export const Route = createFileRoute("/_authenticated/tutor")({
   head: () => ({
@@ -161,7 +161,7 @@ function Tutor() {
           "content-type": "application/json",
           authorization: `Bearer ${data.session?.access_token ?? ""}`,
         },
-        body: JSON.stringify({ text, voiceId: getSelectedVoiceId(profile.id) }),
+        body: JSON.stringify({ text, voiceId: profile.agent_voice }),
       });
       if (!response.ok) throw new Error("speak failed");
       const audio = new Audio(URL.createObjectURL(await response.blob()));

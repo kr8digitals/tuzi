@@ -24,6 +24,60 @@ export function gradeQuiz(questions: Question[], answers: (number | null)[]) {
   return { score, total: questions.length, results, xp: score * XP_PER_CORRECT };
 }
 
+// How a finished attempt is saved: which question of the quiz was asked and what was picked.
+export type SavedAnswer = { q: number; a: number | null };
+
+export function parseSavedAnswers(value: unknown): SavedAnswer[] {
+  const parsed = z
+    .array(z.object({ q: z.number().int().min(0), a: z.number().int().nullable() }))
+    .safeParse(value);
+  return parsed.success ? parsed.data : [];
+}
+
+// The questions of a quiz that the student got wrong in a saved attempt, by position in the quiz.
+export function missedQuestions(questions: Question[], saved: SavedAnswer[]): number[] {
+  const missed = new Set<number>();
+  for (const { q, a } of saved) {
+    const question = questions[q];
+    if (question && a !== question.answer_index) missed.add(q);
+  }
+  return [...missed].sort((x, y) => x - y);
+}
+
+export const WEAK_BELOW_PERCENT = 70;
+
+export type WeakTopic = { quizId: string; lectureId: string | null; title: string; percent: number };
+
+// A topic is weak when the student's most recent attempt at its quiz scored under 70%.
+// A later attempt at 70% or more clears it. Weakest first.
+export function weakTopics(
+  attempts: { quiz_id: string; score: number; total: number; created_at: string }[],
+  quizzes: { id: string; lecture_id: string | null; title: string }[],
+): WeakTopic[] {
+  const latest = new Map<string, { score: number; total: number; at: number }>();
+  for (const a of attempts) {
+    const at = new Date(a.created_at).getTime();
+    const seen = latest.get(a.quiz_id);
+    if (!seen || at > seen.at) latest.set(a.quiz_id, { score: a.score, total: a.total, at });
+  }
+  const out: WeakTopic[] = [];
+  for (const [quizId, last] of latest) {
+    const quiz = quizzes.find((q) => q.id === quizId);
+    if (!quiz || last.total <= 0) continue;
+    const percent = Math.round((last.score / last.total) * 100);
+    if (percent < WEAK_BELOW_PERCENT)
+      out.push({ quizId, lectureId: quiz.lecture_id, title: quiz.title, percent });
+  }
+  return out.sort((a, b) => a.percent - b.percent);
+}
+
+// The Monday (UTC) that starts the week a date falls in, as YYYY-MM-DD.
+export function weekStart(date: Date = new Date()): string {
+  const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+}
+
 const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 
 // Consecutive days of activity ending today, or yesterday when today has none yet.
