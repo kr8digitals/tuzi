@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { BookOpen, Globe, Home, MessageCircle, Mic, Settings, ShieldCheck } from "lucide-react";
+import { BarChart3, BookOpen, Globe, Home, MessageCircle, Mic, Settings, ShieldCheck } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Mascot } from "@/components/mascot";
@@ -13,6 +13,7 @@ const NAV = [
   { to: "/dashboard", label: "Home", icon: Home },
   { to: "/tutor", label: "Tutor", icon: MessageCircle },
   { to: "/library", label: "Library", icon: BookOpen },
+  { to: "/analytics", label: "Progress", icon: BarChart3 },
   { to: "/record", label: "Record", icon: Mic },
   { to: "/settings", label: "Settings", icon: Settings },
 ] as const;
@@ -25,7 +26,8 @@ export function AppShell({ children, flush = false }: { children: ReactNode; flu
   const { data: access } = useQuery(accessQuery);
   const showNetwork = Boolean(access && (access.is_admin || canUse(access, "mother_agent")));
   const navItems = showNetwork ? [...NAV.slice(0, 4), NETWORK_NAV, NAV[4]] : [...NAV];
-  const mobileCols = navItems.length === 6 ? "grid-cols-6" : "grid-cols-5";
+  const mobileCols =
+    navItems.length >= 7 ? "grid-cols-7" : navItems.length === 6 ? "grid-cols-6" : "grid-cols-5";
   return (
     <div className="min-h-dvh bg-background md:pl-60">
       <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r-2 border-border bg-sidebar p-4 md:flex">

@@ -1,7 +1,8 @@
 import { Link, createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, Trash2 } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { MessageResponse } from "@/components/ai-elements/message";
@@ -54,6 +55,64 @@ function LecturePage() {
   const course = courses.find((c) => c.id === lecture.course_id);
   const quiz = quizzes.find((q) => q.lecture_id === lecture.id);
   const agent = profile.agent_name || brand.defaultAgentName;
+  const [downloadingAudio, setDownloadingAudio] = useState(false);
+
+  function saveOffline() {
+    try {
+      const key = "tuzi.offline.lectures";
+      const raw = localStorage.getItem(key);
+      const list = (raw ? (JSON.parse(raw) as unknown[]) : []).filter(
+        (x): x is { id: string } => !!x && typeof x === "object" && "id" in x,
+      );
+      const item = {
+        id: lecture.id,
+        title: lecture.title,
+        topic: lecture.topic,
+        summary: lecture.summary,
+        lesson: lecture.lesson,
+        course_id: lecture.course_id,
+        savedAt: new Date().toISOString(),
+      };
+      const next = [item, ...list.filter((x) => x.id !== lecture.id)].slice(0, 30);
+      localStorage.setItem(key, JSON.stringify(next));
+      toast.success("Saved for offline reading on this device.");
+    } catch {
+      toast.error("Could not save this lesson offline.");
+    }
+  }
+
+  async function downloadAudio() {
+    const text = (lecture.lesson || lecture.summary || "").trim();
+    if (!text) {
+      toast.error("There is no lesson text to read yet.");
+      return;
+    }
+    setDownloadingAudio(true);
+    try {
+      const { data } = await supabase.auth.getSession();
+      const res = await fetch("/api/speak", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${data.session?.access_token ?? ""}`,
+        },
+        body: JSON.stringify({ text: text.slice(0, 6000), voiceId: (profile as { agent_voice?: string | null }).agent_voice ?? undefined }),
+      });
+      if (!res.ok) throw new Error("audio failed");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${(lecture.title || "lesson").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-audio.wav`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success("Lesson audio downloaded.");
+    } catch {
+      toast.error("Audio could not be generated right now.");
+    } finally {
+      setDownloadingAudio(false);
+    }
+  }
 
   const rebuild = useMutation({
     mutationFn: () => buildFn({ data: { lectureId } }),
@@ -162,6 +221,23 @@ function LecturePage() {
               disabled={toggleShare.isPending}
             >
               {lecture.shared ? "Shared to network" : "Share to network"}
+            </Button>
+            <Button
+              variant="outline"
+              className="rounded-2xl border-2 font-bold"
+              onClick={() => void downloadAudio()}
+              disabled={downloadingAudio || !lecture.lesson}
+            >
+              <Download className="size-4" />
+              {downloadingAudio ? "Preparing audio..." : "Download audio"}
+            </Button>
+            <Button
+              variant="outline"
+              className="rounded-2xl border-2 font-bold"
+              onClick={saveOffline}
+              disabled={!lecture.lesson}
+            >
+              Save offline
             </Button>
           </div>
           <Tabs defaultValue="lesson" className="mt-6">

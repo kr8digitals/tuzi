@@ -74,13 +74,27 @@ function SettingsPage() {
     access.plan === "pro" || access.plan === "premium" ? access.plan : "starter";
   const planName = planId === "premium" ? "Premium" : planId === "pro" ? "Pro" : "Starter";
   const availableVoices = voicesForPlan(planId);
-  const voiceId = voiceForPlan(profile.agent_voice, planId).id;
+  const [byokProvider, setByokProvider] = useState(() =>
+    typeof window !== "undefined" ? localStorage.getItem("tuzi.byok.provider") || "" : "",
+  );
+  const [byokKey, setByokKey] = useState(() =>
+    typeof window !== "undefined" ? localStorage.getItem("tuzi.byok.key") || "" : "",
+  );
+  const [studyGoal, setStudyGoal] = useState(() =>
+    typeof window !== "undefined" ? localStorage.getItem("tuzi.custom.goal") || "" : "",
+  );
+  const [studyFocus, setStudyFocus] = useState(() =>
+    typeof window !== "undefined"
+      ? localStorage.getItem("tuzi.custom.focus") || "understanding"
+      : "understanding",
+  );
+  const voiceId = voiceForPlan((profile as { agent_voice?: string | null }).agent_voice, planId).id;
 
   const chooseVoice = useMutation({
     mutationFn: async (id: string) => {
       const { error } = await supabase
         .from("profiles")
-        .update({ agent_voice: id, updated_at: new Date().toISOString() })
+        .update({ agent_voice: id, updated_at: new Date().toISOString() } as never)
         .eq("id", profile.id);
       if (error) throw error;
     },
@@ -470,6 +484,100 @@ function SettingsPage() {
           <Link to="/privacy" className="text-primary hover:underline">
             Privacy Policy
           </Link>
+        </div>
+      </section>
+
+      <section className="card-pop mt-6 space-y-4 p-5">
+        <h2 className="text-xl font-bold">Advanced tutor customisation</h2>
+        <p className="text-sm text-muted-foreground">Shape how Tuzi teaches you. These preferences are saved on this device now.</p>
+        <div className="space-y-1.5">
+          <Label htmlFor="study-goal">Study goal</Label>
+          <Input
+            id="study-goal"
+            value={studyGoal}
+            onChange={(e) => {
+              setStudyGoal(e.target.value);
+              localStorage.setItem("tuzi.custom.goal", e.target.value);
+            }}
+            placeholder="e.g. Pass PHY 101, understand calculus, prepare for finals"
+            className="h-11 rounded-2xl border-2"
+          />
+        </div>
+        <div>
+          <p className="mb-2 text-sm font-medium">Teaching focus</p>
+          <div className="flex flex-wrap gap-2">
+            {([
+              ["understanding", "Understand deeply"],
+              ["exam", "Exam prep"],
+              ["speed", "Fast revision"],
+              ["simple", "Explain simply"],
+            ] as const).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={studyFocus === value}
+                onClick={() => {
+                  setStudyFocus(value);
+                  localStorage.setItem("tuzi.custom.focus", value);
+                }}
+                className={cn(
+                  "rounded-2xl border-2 px-4 py-2 font-bold",
+                  studyFocus === value ? "border-primary bg-secondary text-secondary-foreground" : "border-border",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="card-pop mt-6 space-y-4 p-5">
+        <h2 className="text-xl font-bold">Bring your own AI brain</h2>
+        <p className="text-sm text-muted-foreground">
+          Premium feature setup. Save your preferred provider/model here. For production, Lovable should store keys securely server-side and route requests through a protected proxy (never expose keys in the browser).
+        </p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="byok-provider">Provider / model</Label>
+            <Input
+              id="byok-provider"
+              value={byokProvider}
+              onChange={(e) => {
+                setByokProvider(e.target.value);
+                localStorage.setItem("tuzi.byok.provider", e.target.value);
+              }}
+              placeholder="e.g. OpenAI GPT-4o, Gemini, Claude"
+              className="h-11 rounded-2xl border-2"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="byok-key">API key (local draft)</Label>
+            <Input
+              id="byok-key"
+              type="password"
+              value={byokKey}
+              onChange={(e) => {
+                setByokKey(e.target.value);
+                localStorage.setItem("tuzi.byok.key", e.target.value);
+              }}
+              placeholder="Paste key (stored locally for now)"
+              className="h-11 rounded-2xl border-2"
+            />
+          </div>
+        </div>
+        <p className="text-xs text-muted-foreground">Security note: local browser storage is not secure enough for production API keys. Lovable must move this to encrypted server-side storage.</p>
+      </section>
+
+      <section className="card-pop mt-6 space-y-4 p-5">
+        <h2 className="text-xl font-bold">More</h2>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Link to="/study-plan" className="rounded-2xl border-2 border-border p-4 font-bold hover:border-primary">Weekly study plan</Link>
+          <Link to="/offline" className="rounded-2xl border-2 border-border p-4 font-bold hover:border-primary">Offline lessons</Link>
+          <Link to="/analytics" className="rounded-2xl border-2 border-border p-4 font-bold hover:border-primary">Progress analytics</Link>
+          <Link to="/support" className="rounded-2xl border-2 border-border p-4 font-bold hover:border-primary">Priority support</Link>
+          <Link to="/study-files" className="rounded-2xl border-2 border-border p-4 font-bold hover:border-primary">Study files</Link>
+          <Link to="/import" className="rounded-2xl border-2 border-border p-4 font-bold hover:border-primary">Import tutorial (link/YouTube)</Link>
         </div>
       </section>
 

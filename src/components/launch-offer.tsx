@@ -43,13 +43,8 @@ export function OfferCountdown({ endsAt, offset }: { endsAt: string; offset: num
   );
 }
 
-const Soon = () => (
-  <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-xs font-bold text-muted-foreground">Soon</span>
-);
-
 // The three plans side by side, with launch prices only while the server says the offer runs.
 export function PlanCards({ pricing, action }: { pricing: Pricing; action?: (plan: Plan) => ReactNode }) {
-  const uploadsLive = pricing.features.some((f) => f.key === "uploads" && f.live);
   return (
     <div className="grid gap-4 md:grid-cols-3">
       {pricing.plans.map((plan) => {
@@ -96,7 +91,6 @@ export function PlanCards({ pricing, action }: { pricing: Pricing; action?: (pla
                     <Check className="mt-0.5 size-4 shrink-0 text-primary" />
                     <span>
                       {f.label}
-                      {f.live ? null : <Soon />}
                     </span>
                   </li>
                 ))}
@@ -104,7 +98,6 @@ export function PlanCards({ pricing, action }: { pricing: Pricing; action?: (pla
                 <Check className="mt-0.5 size-4 shrink-0 text-primary" />
                 <span>
                   {plan.storage_gb} GB storage for your study files
-                  {uploadsLive ? null : <Soon />}
                 </span>
               </li>
             </ul>

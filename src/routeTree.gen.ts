@@ -17,12 +17,18 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthenticatedActivateRouteImport } from './routes/_authenticated/activate'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
+import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as AuthenticatedImportRouteImport } from './routes/_authenticated/import'
 import { Route as AuthenticatedLibraryRouteImport } from './routes/_authenticated/library'
 import { Route as AuthenticatedNetworkRouteImport } from './routes/_authenticated/network'
+import { Route as AuthenticatedOfflineRouteImport } from './routes/_authenticated/offline'
 import { Route as AuthenticatedOnboardingRouteImport } from './routes/_authenticated/onboarding'
 import { Route as AuthenticatedRecordRouteImport } from './routes/_authenticated/record'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
+import { Route as AuthenticatedStudyFilesRouteImport } from './routes/_authenticated/study-files'
+import { Route as AuthenticatedStudyPlanRouteImport } from './routes/_authenticated/study-plan'
+import { Route as AuthenticatedSupportRouteImport } from './routes/_authenticated/support'
 import { Route as AuthenticatedTutorRouteImport } from './routes/_authenticated/tutor'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiMotherAgentRouteImport } from './routes/api/mother-agent'
@@ -71,9 +77,19 @@ const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAnalyticsRoute = AuthenticatedAnalyticsRouteImport.update({
+  id: '/analytics',
+  path: '/analytics',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedImportRoute = AuthenticatedImportRouteImport.update({
+  id: '/import',
+  path: '/import',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedLibraryRoute = AuthenticatedLibraryRouteImport.update({
@@ -84,6 +100,11 @@ const AuthenticatedLibraryRoute = AuthenticatedLibraryRouteImport.update({
 const AuthenticatedNetworkRoute = AuthenticatedNetworkRouteImport.update({
   id: '/network',
   path: '/network',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedOfflineRoute = AuthenticatedOfflineRouteImport.update({
+  id: '/offline',
+  path: '/offline',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedOnboardingRoute = AuthenticatedOnboardingRouteImport.update({
@@ -99,6 +120,21 @@ const AuthenticatedRecordRoute = AuthenticatedRecordRouteImport.update({
 const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedStudyFilesRoute = AuthenticatedStudyFilesRouteImport.update({
+  id: '/study-files',
+  path: '/study-files',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedStudyPlanRoute = AuthenticatedStudyPlanRouteImport.update({
+  id: '/study-plan',
+  path: '/study-plan',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedSupportRoute = AuthenticatedSupportRouteImport.update({
+  id: '/support',
+  path: '/support',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedTutorRoute = AuthenticatedTutorRouteImport.update({
@@ -153,12 +189,18 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/activate': typeof AuthenticatedActivateRoute
   '/admin': typeof AuthenticatedAdminRoute
+  '/analytics': typeof AuthenticatedAnalyticsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/import': typeof AuthenticatedImportRoute
   '/library': typeof AuthenticatedLibraryRoute
   '/network': typeof AuthenticatedNetworkRouteWithChildren
+  '/offline': typeof AuthenticatedOfflineRoute
   '/onboarding': typeof AuthenticatedOnboardingRoute
   '/record': typeof AuthenticatedRecordRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/study-files': typeof AuthenticatedStudyFilesRoute
+  '/study-plan': typeof AuthenticatedStudyPlanRoute
+  '/support': typeof AuthenticatedSupportRoute
   '/tutor': typeof AuthenticatedTutorRoute
   '/api/chat': typeof ApiChatRoute
   '/api/mother-agent': typeof ApiMotherAgentRoute
@@ -176,12 +218,18 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/activate': typeof AuthenticatedActivateRoute
   '/admin': typeof AuthenticatedAdminRoute
+  '/analytics': typeof AuthenticatedAnalyticsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/import': typeof AuthenticatedImportRoute
   '/library': typeof AuthenticatedLibraryRoute
   '/network': typeof AuthenticatedNetworkRouteWithChildren
+  '/offline': typeof AuthenticatedOfflineRoute
   '/onboarding': typeof AuthenticatedOnboardingRoute
   '/record': typeof AuthenticatedRecordRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/study-files': typeof AuthenticatedStudyFilesRoute
+  '/study-plan': typeof AuthenticatedStudyPlanRoute
+  '/support': typeof AuthenticatedSupportRoute
   '/tutor': typeof AuthenticatedTutorRoute
   '/api/chat': typeof ApiChatRoute
   '/api/mother-agent': typeof ApiMotherAgentRoute
@@ -201,12 +249,18 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/_authenticated/activate': typeof AuthenticatedActivateRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
+  '/_authenticated/analytics': typeof AuthenticatedAnalyticsRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
+  '/_authenticated/import': typeof AuthenticatedImportRoute
   '/_authenticated/library': typeof AuthenticatedLibraryRoute
   '/_authenticated/network': typeof AuthenticatedNetworkRouteWithChildren
+  '/_authenticated/offline': typeof AuthenticatedOfflineRoute
   '/_authenticated/onboarding': typeof AuthenticatedOnboardingRoute
   '/_authenticated/record': typeof AuthenticatedRecordRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
+  '/_authenticated/study-files': typeof AuthenticatedStudyFilesRoute
+  '/_authenticated/study-plan': typeof AuthenticatedStudyPlanRoute
+  '/_authenticated/support': typeof AuthenticatedSupportRoute
   '/_authenticated/tutor': typeof AuthenticatedTutorRoute
   '/api/chat': typeof ApiChatRoute
   '/api/mother-agent': typeof ApiMotherAgentRoute
@@ -226,12 +280,18 @@ export interface FileRouteTypes {
     | '/terms'
     | '/activate'
     | '/admin'
+    | '/analytics'
     | '/dashboard'
+    | '/import'
     | '/library'
     | '/network'
+    | '/offline'
     | '/onboarding'
     | '/record'
     | '/settings'
+    | '/study-files'
+    | '/study-plan'
+    | '/support'
     | '/tutor'
     | '/api/chat'
     | '/api/mother-agent'
@@ -249,12 +309,18 @@ export interface FileRouteTypes {
     | '/terms'
     | '/activate'
     | '/admin'
+    | '/analytics'
     | '/dashboard'
+    | '/import'
     | '/library'
     | '/network'
+    | '/offline'
     | '/onboarding'
     | '/record'
     | '/settings'
+    | '/study-files'
+    | '/study-plan'
+    | '/support'
     | '/tutor'
     | '/api/chat'
     | '/api/mother-agent'
@@ -273,12 +339,18 @@ export interface FileRouteTypes {
     | '/terms'
     | '/_authenticated/activate'
     | '/_authenticated/admin'
+    | '/_authenticated/analytics'
     | '/_authenticated/dashboard'
+    | '/_authenticated/import'
     | '/_authenticated/library'
     | '/_authenticated/network'
+    | '/_authenticated/offline'
     | '/_authenticated/onboarding'
     | '/_authenticated/record'
     | '/_authenticated/settings'
+    | '/_authenticated/study-files'
+    | '/_authenticated/study-plan'
+    | '/_authenticated/support'
     | '/_authenticated/tutor'
     | '/api/chat'
     | '/api/mother-agent'
@@ -360,11 +432,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/analytics': {
+      id: '/_authenticated/analytics'
+      path: '/analytics'
+      fullPath: '/analytics'
+      preLoaderRoute: typeof AuthenticatedAnalyticsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/dashboard': {
       id: '/_authenticated/dashboard'
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof AuthenticatedDashboardRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/import': {
+      id: '/_authenticated/import'
+      path: '/import'
+      fullPath: '/import'
+      preLoaderRoute: typeof AuthenticatedImportRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/library': {
@@ -379,6 +465,13 @@ declare module '@tanstack/react-router' {
       path: '/network'
       fullPath: '/network'
       preLoaderRoute: typeof AuthenticatedNetworkRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/offline': {
+      id: '/_authenticated/offline'
+      path: '/offline'
+      fullPath: '/offline'
+      preLoaderRoute: typeof AuthenticatedOfflineRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/onboarding': {
@@ -400,6 +493,27 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof AuthenticatedSettingsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/study-files': {
+      id: '/_authenticated/study-files'
+      path: '/study-files'
+      fullPath: '/study-files'
+      preLoaderRoute: typeof AuthenticatedStudyFilesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/study-plan': {
+      id: '/_authenticated/study-plan'
+      path: '/study-plan'
+      fullPath: '/study-plan'
+      preLoaderRoute: typeof AuthenticatedStudyPlanRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/support': {
+      id: '/_authenticated/support'
+      path: '/support'
+      fullPath: '/support'
+      preLoaderRoute: typeof AuthenticatedSupportRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/tutor': {
@@ -475,12 +589,18 @@ const AuthenticatedNetworkRouteWithChildren =
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedActivateRoute: typeof AuthenticatedActivateRoute
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
+  AuthenticatedAnalyticsRoute: typeof AuthenticatedAnalyticsRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
+  AuthenticatedImportRoute: typeof AuthenticatedImportRoute
   AuthenticatedLibraryRoute: typeof AuthenticatedLibraryRoute
   AuthenticatedNetworkRoute: typeof AuthenticatedNetworkRouteWithChildren
+  AuthenticatedOfflineRoute: typeof AuthenticatedOfflineRoute
   AuthenticatedOnboardingRoute: typeof AuthenticatedOnboardingRoute
   AuthenticatedRecordRoute: typeof AuthenticatedRecordRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
+  AuthenticatedStudyFilesRoute: typeof AuthenticatedStudyFilesRoute
+  AuthenticatedStudyPlanRoute: typeof AuthenticatedStudyPlanRoute
+  AuthenticatedSupportRoute: typeof AuthenticatedSupportRoute
   AuthenticatedTutorRoute: typeof AuthenticatedTutorRoute
   AuthenticatedLectureLectureIdRoute: typeof AuthenticatedLectureLectureIdRoute
   AuthenticatedQuizQuizIdRoute: typeof AuthenticatedQuizQuizIdRoute
@@ -489,12 +609,18 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedActivateRoute: AuthenticatedActivateRoute,
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
+  AuthenticatedAnalyticsRoute: AuthenticatedAnalyticsRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
+  AuthenticatedImportRoute: AuthenticatedImportRoute,
   AuthenticatedLibraryRoute: AuthenticatedLibraryRoute,
   AuthenticatedNetworkRoute: AuthenticatedNetworkRouteWithChildren,
+  AuthenticatedOfflineRoute: AuthenticatedOfflineRoute,
   AuthenticatedOnboardingRoute: AuthenticatedOnboardingRoute,
   AuthenticatedRecordRoute: AuthenticatedRecordRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
+  AuthenticatedStudyFilesRoute: AuthenticatedStudyFilesRoute,
+  AuthenticatedStudyPlanRoute: AuthenticatedStudyPlanRoute,
+  AuthenticatedSupportRoute: AuthenticatedSupportRoute,
   AuthenticatedTutorRoute: AuthenticatedTutorRoute,
   AuthenticatedLectureLectureIdRoute: AuthenticatedLectureLectureIdRoute,
   AuthenticatedQuizQuizIdRoute: AuthenticatedQuizQuizIdRoute,

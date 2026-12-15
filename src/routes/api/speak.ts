@@ -30,7 +30,7 @@ export const Route = createFileRoute("/api/speak")({
         if (!access || !hasAccess(access)) return fail(402, NOT_ACTIVE);
         const parsed = bodySchema.safeParse(await request.json().catch(() => null));
         if (!parsed.success) return fail(400, "There was nothing to read aloud.");
-        const text = speakable(parsed.data.text, 3000);
+        const text = speakable(parsed.data.text, 6000);
         if (!text) return fail(400, "There was nothing to read aloud.");
         // A voice outside the student's plan is read in the default voice instead.
         const voice = voiceForPlan(parsed.data.voiceId, access.plan);
