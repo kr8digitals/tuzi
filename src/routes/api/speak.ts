@@ -2,10 +2,11 @@ import { createFileRoute } from "@tanstack/react-router";
 import { generateSpeech } from "@lovable.dev/ai-gateway";
 import { z } from "zod";
 
-import { NOT_ACTIVE, callerHasAccess } from "@/lib/access.server";
+import { NOT_ACTIVE, callerAccess } from "@/lib/access.server";
+import { hasAccess } from "@/lib/access";
 import { speakable } from "@/lib/study";
 import { describeAiError, userClientFromRequest } from "@/lib/tutor.server";
-import { voiceById } from "@/lib/voices";
+import { voiceForPlan } from "@/lib/voices";
 
 const bodySchema = z.object({
   text: z.string().trim().min(1).max(20_000),
@@ -25,12 +26,14 @@ export const Route = createFileRoute("/api/speak")({
       POST: async ({ request }) => {
         const auth = await userClientFromRequest(request);
         if (!auth) return fail(401, "Please sign in again.");
-        if (!(await callerHasAccess(auth.supabase))) return fail(402, NOT_ACTIVE);
+        const access = await callerAccess(auth.supabase);
+        if (!access || !hasAccess(access)) return fail(402, NOT_ACTIVE);
         const parsed = bodySchema.safeParse(await request.json().catch(() => null));
         if (!parsed.success) return fail(400, "There was nothing to read aloud.");
         const text = speakable(parsed.data.text, 3000);
         if (!text) return fail(400, "There was nothing to read aloud.");
-        const voice = voiceById(parsed.data.voiceId);
+        // A voice outside the student's plan is read in the default voice instead.
+        const voice = voiceForPlan(parsed.data.voiceId, access.plan);
         try {
           const audio = await generateSpeech({
             model: "google/gemini-3.1-flash-tts-preview",

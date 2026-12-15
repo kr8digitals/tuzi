@@ -2,6 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { streamResponse } from "@lovable.dev/ai-gateway";
 import { z } from "zod";
 
+import { weakTopics } from "@/lib/study";
+
 import { NOT_ACTIVE, callerHasAccess } from "@/lib/access.server";
 import {
   TUTOR_MODEL,
@@ -37,7 +39,7 @@ export const Route = createFileRoute("/api/chat")({
         const { message, courseId, mode, marathon } = parsed.data;
         const noteLimit = marathon ? 12 : courseId ? 8 : 5;
 
-        const [profile, course, history, recentNotes, allLectures, allCourses, accessRes] =
+        const [profile, course, history, recentNotes, allLectures, allCourses, accessRes, attemptRows, quizRows] =
           await Promise.all([
             supabase.from("profiles").select("*").eq("id", userId).single(),
             courseId
@@ -76,6 +78,12 @@ export const Route = createFileRoute("/api/chat")({
               .select("id, code, title, lecturer")
               .order("created_at", { ascending: true }),
             supabase.rpc("my_access"),
+            supabase
+              .from("quiz_attempts")
+              .select("quiz_id, score, total, created_at")
+              .order("created_at", { ascending: false })
+              .limit(300),
+            supabase.from("quizzes").select("id, lecture_id, title").limit(500),
           ]);
         if (profile.error) return fail(500, "We could not load your profile.");
 
@@ -145,6 +153,9 @@ export const Route = createFileRoute("/api/chat")({
                 topic: "topic" in n ? ((n.topic as string | null) ?? "") : "",
               })),
               learningMemory,
+              weakTopics: weakTopics(attemptRows.data ?? [], quizRows.data ?? [])
+                .slice(0, 8)
+                .map((w) => ({ title: w.title, percent: w.percent })),
               marathon: !!marathon,
               upgrade: {
                 due: upgradeDue,

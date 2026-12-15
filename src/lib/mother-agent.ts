@@ -31,3 +31,23 @@ export function parseSharedLesson(value: unknown): SharedLesson | null {
   const parsed = sharedLessonSchema.safeParse(value);
   return parsed.success ? parsed.data : null;
 }
+
+// What admins see when moderating shared lessons. No student identity is included.
+const moderatedLessonSchema = z.object({
+  id: z.string(),
+  title: z.string().catch("Untitled lesson"),
+  topic: z.string().catch(""),
+  shared_at: z.string().nullable().catch(null),
+  hidden_at: z.string().nullable().catch(null),
+  expired: z.boolean().catch(false),
+  course_code: z.string().nullable().catch(null),
+  institution: z.string().nullable().catch(null),
+  reports: z.number().catch(0),
+  reasons: z.array(z.string()).catch([]),
+});
+export type ModeratedLesson = z.infer<typeof moderatedLessonSchema>;
+
+export function parseModeratedLessons(value: unknown): ModeratedLesson[] {
+  const parsed = z.array(moderatedLessonSchema).safeParse(value);
+  return parsed.success ? parsed.data : [];
+}

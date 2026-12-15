@@ -44,6 +44,11 @@ export const hasAccess = (access: Access, now: Date = new Date()) => accessKind(
 // A feature is usable only when the server lists it for the student's plan.
 export const canUse = (access: Access, feature: string) => access.features.includes(feature);
 
+// Shared lessons open with lecture catch-up or the Mother Agent; the map needs the Mother Agent.
+export const canUseNetwork = (access: Access) =>
+  access.is_admin || canUse(access, "shared_catchup") || canUse(access, "mother_agent");
+export const canSeeNetworkMap = (access: Access) => access.is_admin || canUse(access, "mother_agent");
+
 const planSchema = z.object({
   id: z.string(),
   name: z.string(),

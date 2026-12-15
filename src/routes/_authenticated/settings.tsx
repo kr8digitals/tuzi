@@ -1,6 +1,7 @@
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { Loader2, Volume2 } from "lucide-react";
+import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/app-shell";
@@ -16,8 +17,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { brand } from "@/lib/brand";
 import { accessKind } from "@/lib/access";
 import { accessQuery, profileQuery, requireOnboarded } from "@/lib/data";
-import { voicesForPlan, describeVoicePlanBenefits, type PlanId } from "@/lib/voices";
-import { getSelectedVoiceId, setSelectedVoiceId } from "@/lib/voice-settings";
+import {
+  voiceForPlan,
+  voicesForPlan,
+  describeVoicePlanBenefits,
+  type PlanId,
+} from "@/lib/voices";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/settings")({
@@ -63,11 +68,60 @@ function SettingsPage() {
     agent_tone: profile.agent_tone,
     upgrade_tips: profile.upgrade_tips,
   });
-  const [voiceId, setVoiceId] = useState(() => getSelectedVoiceId(profile.id));
+  const [previewing, setPreviewing] = useState<string | null>(null);
+  const previewAudio = useRef<HTMLAudioElement | null>(null);
   const planId: PlanId =
     access.plan === "pro" || access.plan === "premium" ? access.plan : "starter";
   const planName = planId === "premium" ? "Premium" : planId === "pro" ? "Pro" : "Starter";
   const availableVoices = voicesForPlan(planId);
+  const voiceId = voiceForPlan(profile.agent_voice, planId).id;
+
+  const chooseVoice = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase
+        .from("profiles")
+        .update({ agent_voice: id, updated_at: new Date().toISOString() })
+        .eq("id", profile.id);
+      if (error) throw error;
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: profileQuery.queryKey });
+      toast.success("Voice saved");
+    },
+    onError: () => toast.error("The voice could not be saved."),
+  });
+
+  async function previewVoice(id: string, name: string) {
+    previewAudio.current?.pause();
+    if (previewing === id) {
+      setPreviewing(null);
+      return;
+    }
+    setPreviewing(id);
+    try {
+      const { data } = await supabase.auth.getSession();
+      const response = await fetch("/api/speak", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${data.session?.access_token ?? ""}`,
+        },
+        body: JSON.stringify({
+          text: `Hi ${profile.preferred_name || "there"}, I'm ${form.agent_name || brand.defaultAgentName}. This is the ${name} voice. Shall we study?`,
+          voiceId: id,
+        }),
+      });
+      if (!response.ok) throw new Error("preview failed");
+      const audio = new Audio(URL.createObjectURL(await response.blob()));
+      previewAudio.current = audio;
+      audio.onended = () => setPreviewing(null);
+      audio.onerror = () => setPreviewing(null);
+      await audio.play();
+    } catch {
+      setPreviewing(null);
+      toast.error("That voice could not be played. Please try again.");
+    }
+  }
   const set = (key: keyof typeof form, value: string) =>
     setForm((prev) => ({ ...prev, [key]: value }));
 
@@ -269,38 +323,45 @@ function SettingsPage() {
               {availableVoices.map((v) => {
                 const selected = voiceId === v.id;
                 return (
-                  <button
+                  <div
                     key={v.id}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => {
-                      setVoiceId(v.id);
-                      setSelectedVoiceId(profile.id, v.id);
-                      toast.success(`${v.name} selected.`);
-                    }}
                     className={cn(
-                      "rounded-2xl border-2 px-4 py-3 text-left",
-                      selected
-                        ? "border-primary bg-secondary"
-                        : "border-border hover:border-primary/50",
+                      "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-2xl border-2 p-2",
+                      selected ? "border-primary bg-secondary" : "border-border",
                     )}
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      aria-pressed={selected}
+                      aria-label={`Use the ${v.name} voice`}
+                      disabled={chooseVoice.isPending}
+                      onClick={() => chooseVoice.mutate(v.id)}
+                      className="min-w-0 rounded-xl px-2 py-1 text-left"
+                    >
                       <p className="font-bold">{v.name}</p>
-                      <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                         {v.gender === "neutral"
                           ? "Default"
                           : `${v.gender}${v.accent !== "neutral" ? ` · ${v.accent}` : ""}`}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-sm text-muted-foreground">{v.description}</p>
-                  </button>
+                      </p>
+                      <p className="mt-1 text-sm text-muted-foreground">{v.description}</p>
+                    </button>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      className="shrink-0 rounded-xl"
+                      aria-label={`Listen to the ${v.name} voice`}
+                      onClick={() => void previewVoice(v.id, v.name)}
+                    >
+                      {previewing === v.id ? <Loader2 className="animate-spin" /> : <Volume2 />}
+                    </Button>
+                  </div>
                 );
               })}
             </div>
             <p className="mt-2 text-xs text-muted-foreground">
-              Voice selection saves on this device now. Lovable can connect the same setting to your
-              account profile for cross-device sync.
+              Your voice choice is saved to your account and follows you on every device.
             </p>
           </div>
         </section>

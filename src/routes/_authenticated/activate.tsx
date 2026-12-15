@@ -62,6 +62,12 @@ function Activate() {
   async function recheck() {
     setChecking(true);
     try {
+      // After a reload the page no longer remembers the payment, so look up the newest unconfirmed one.
+      const reference = pendingReference ?? (await latestPendingPaymentReference());
+      if (reference) {
+        const result = await verifyPayment({ data: { reference } }).catch(() => null);
+        if (result?.ok) toast.success("Payment confirmed. Your tutor is active.");
+      }
       await queryClient.invalidateQueries({ queryKey: accessQuery.queryKey });
       const fresh = await queryClient.fetchQuery(accessQuery);
       if (accessKind(fresh) === "none")

@@ -1,13 +1,15 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { Flame, Mic, Star, Target } from "lucide-react";
+import { Flame, Mic, Star, Target, TrendingUp } from "lucide-react";
 
 import { AppShell } from "@/components/app-shell";
 import { Mascot } from "@/components/mascot";
 import { RouteError, RouteNotFound } from "@/components/route-states";
 import { Button } from "@/components/ui/button";
+import { canUse } from "@/lib/access";
 import { brand } from "@/lib/brand";
 import {
+  accessQuery,
   attemptsQuery,
   coursesQuery,
   lecturesQuery,
@@ -15,7 +17,7 @@ import {
   quizzesQuery,
   requireActive,
 } from "@/lib/data";
-import { computeStreak } from "@/lib/study";
+import { computeStreak, weakTopics } from "@/lib/study";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -47,6 +49,7 @@ function Dashboard() {
   const { data: lectures } = useSuspenseQuery(lecturesQuery);
   const { data: quizzes } = useSuspenseQuery(quizzesQuery);
   const { data: attempts } = useSuspenseQuery(attemptsQuery);
+  const { data: access } = useSuspenseQuery(accessQuery);
 
   const activity = [...attempts, ...lectures].map((row) => new Date(row.created_at));
   const streak = computeStreak(activity);
@@ -57,24 +60,8 @@ function Dashboard() {
   const attempted = new Set(attempts.map((a) => a.quiz_id));
   const pendingQuiz = quizzes.find((q) => !attempted.has(q.id));
   const agent = profile.agent_name || brand.defaultAgentName;
-  const weakByQuiz = new Map<
-    string,
-    { id: string; title: string; pct: number; quizId: string; lectureId: string | null }
-  >();
-  for (const a of attempts) {
-    if (weakByQuiz.has(a.quiz_id)) continue;
-    const pct = a.total > 0 ? Math.round((a.score / a.total) * 100) : 0;
-    if (pct >= 70) continue;
-    const quiz = quizzes.find((q) => q.id === a.quiz_id);
-    weakByQuiz.set(a.quiz_id, {
-      id: a.id,
-      title: quiz?.title ?? "Quiz",
-      pct,
-      quizId: a.quiz_id,
-      lectureId: quiz?.lecture_id ?? null,
-    });
-  }
-  const weak = [...weakByQuiz.values()].slice(0, 3);
+  const weak = weakTopics(attempts, quizzes).slice(0, 3);
+  const showProgress = access.is_admin || canUse(access, "analytics") || canUse(access, "study_plans");
 
   return (
     <AppShell>
@@ -149,19 +136,35 @@ function Dashboard() {
         </section>
       ) : null}
 
+      {showProgress ? (
+        <section className="card-pop mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-5">
+          <div className="min-w-0">
+            <p className="font-bold">Your progress and weekly plan</p>
+            <p className="text-sm text-muted-foreground">
+              See where you are strong, where you are slipping, and what to study this week.
+            </p>
+          </div>
+          <Button asChild variant="outline" className="rounded-2xl border-2 font-bold">
+            <Link to="/progress">
+              <TrendingUp className="size-4" /> Open
+            </Link>
+          </Button>
+        </section>
+      ) : null}
+
       {weak.length > 0 ? (
         <section className="mt-8">
           <h2 className="text-xl font-bold">Needs a little more practice</h2>
           <div className="mt-3 grid gap-3">
             {weak.map((item) => (
               <div
-                key={item.id}
+                key={item.quizId}
                 className="card-pop flex flex-wrap items-center justify-between gap-3 p-4"
               >
                 <div className="min-w-0">
                   <p className="font-bold">{item.title}</p>
                   <p className="text-sm text-muted-foreground">
-                    Last score: {item.pct}% — worth another look.
+                    Last score: {item.percent}% — worth another look.
                   </p>
                 </div>
                 <div className="flex gap-2">

@@ -1,28 +1,4 @@
-import { DEFAULT_VOICE_ID, voiceById } from "@/lib/voices";
-
-const key = (userId: string) => `tuzi.voice.${userId}`;
-
-export function getSelectedVoiceId(userId: string | null | undefined): string {
-  if (!userId || typeof window === "undefined") return DEFAULT_VOICE_ID;
-  try {
-    return window.localStorage.getItem(key(userId)) || DEFAULT_VOICE_ID;
-  } catch {
-    return DEFAULT_VOICE_ID;
-  }
-}
-
-export function setSelectedVoiceId(userId: string, voiceId: string) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(key(userId), voiceId);
-  } catch {
-    // ignore storage failures
-  }
-}
-
-export function getSelectedVoice(userId: string | null | undefined) {
-  return voiceById(getSelectedVoiceId(userId));
-}
+// Device-only voice preferences. The chosen voice itself is saved on the student's profile.
 
 const AUTO_SPEAK_KEY = (userId: string) => `tuzi.autoSpeak.${userId}`;
 
