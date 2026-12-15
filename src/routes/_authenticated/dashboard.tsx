@@ -1,15 +1,13 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { Flame, Mic, Star, Target, TrendingUp } from "lucide-react";
+import { Flame, Mic, Star, Target } from "lucide-react";
 
 import { AppShell } from "@/components/app-shell";
 import { Mascot } from "@/components/mascot";
 import { RouteError, RouteNotFound } from "@/components/route-states";
 import { Button } from "@/components/ui/button";
-import { canUse } from "@/lib/access";
 import { brand } from "@/lib/brand";
 import {
-  accessQuery,
   attemptsQuery,
   coursesQuery,
   lecturesQuery,
@@ -49,7 +47,6 @@ function Dashboard() {
   const { data: lectures } = useSuspenseQuery(lecturesQuery);
   const { data: quizzes } = useSuspenseQuery(quizzesQuery);
   const { data: attempts } = useSuspenseQuery(attemptsQuery);
-  const { data: access } = useSuspenseQuery(accessQuery);
 
   const activity = [...attempts, ...lectures].map((row) => new Date(row.created_at));
   const streak = computeStreak(activity);
@@ -61,7 +58,6 @@ function Dashboard() {
   const pendingQuiz = quizzes.find((q) => !attempted.has(q.id));
   const agent = profile.agent_name || brand.defaultAgentName;
   const weak = weakTopics(attempts, quizzes).slice(0, 3);
-  const showProgress = access.is_admin || canUse(access, "analytics") || canUse(access, "study_plans");
 
   return (
     <AppShell>
@@ -131,22 +127,6 @@ function Dashboard() {
           <Button asChild variant="chunky">
             <Link to="/quiz/$quizId" params={{ quizId: pendingQuiz.id }}>
               Start quiz
-            </Link>
-          </Button>
-        </section>
-      ) : null}
-
-      {showProgress ? (
-        <section className="card-pop mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-5">
-          <div className="min-w-0">
-            <p className="font-bold">Your progress and weekly plan</p>
-            <p className="text-sm text-muted-foreground">
-              See where you are strong, where you are slipping, and what to study this week.
-            </p>
-          </div>
-          <Button asChild variant="outline" className="rounded-2xl border-2 font-bold">
-            <Link to="/progress">
-              <TrendingUp className="size-4" /> Open
             </Link>
           </Button>
         </section>

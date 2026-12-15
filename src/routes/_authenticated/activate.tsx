@@ -11,7 +11,12 @@ import { RouteError, RouteNotFound } from "@/components/route-states";
 import { Button } from "@/components/ui/button";
 import { accessKind, planPrice, type Plan } from "@/lib/access";
 import { benefits, brand, formatNaira } from "@/lib/brand";
-import { accessQuery, pricingQuery, profileQuery } from "@/lib/data";
+import {
+  accessQuery,
+  latestPendingPaymentReference,
+  pricingQuery,
+  profileQuery,
+} from "@/lib/data";
 import { startPaystackPayment, verifyPaystackPayment } from "@/lib/payments.functions";
 import { openPaystackCheckout } from "@/lib/paystack";
 import { cn } from "@/lib/utils";
